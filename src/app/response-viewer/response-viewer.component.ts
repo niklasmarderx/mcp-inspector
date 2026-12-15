@@ -1,7 +1,31 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { JsonPipe } from '@angular/common';
 import { McpToolResult } from '@niklascoding/ngx-mcp';
 import { InspectorService } from '../inspector.service';
+
+function escapeHtml(s: string): string {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function syntaxHighlight(json: string): string {
+  const escaped = escapeHtml(json);
+  return escaped.replace(
+    /(&quot;(?:\\.|[^\\&])*&quot;)\s*(:)|(&quot;(?:\\.|[^\\&])*&quot;)|(\b-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b)|(true|false)|(null)/g,
+    (match, key, colon, str, num, bool, nil) => {
+      if (key && colon) return `<span class="jk">${key}</span>${colon}`;
+      if (str) return `<span class="js">${str}</span>`;
+      if (num) return `<span class="jn">${num}</span>`;
+      if (bool) return `<span class="jb">${bool}</span>`;
+      if (nil) return `<span class="jnull">${nil}</span>`;
+      return match;
+    },
+  );
+}
 
 @Component({
   selector: 'app-response-viewer',
@@ -42,7 +66,11 @@ import { InspectorService } from '../inspector.service';
         <div class="response-box">
           @for (content of result()!.content; track $index) {
             @if (content.type === 'text') {
-              <pre class="mono response-pre">{{ tryFormat(content.text) }}</pre>
+              @if (isJsonText(content.text)) {
+                <pre class="mono response-pre" [innerHTML]="highlightedText(content.text)"></pre>
+              } @else {
+                <pre class="mono response-pre">{{ content.text }}</pre>
+              }
             } @else if (content.type === 'image') {
               <img [src]="'data:' + content.mimeType + ';base64,' + content.data" class="response-image" alt="result" />
             } @else {
@@ -51,7 +79,7 @@ import { InspectorService } from '../inspector.service';
           }
           <details class="raw-details">
             <summary>Raw JSON</summary>
-            <pre class="mono response-pre raw">{{ rawJson() }}</pre>
+            <pre class="mono response-pre raw" [innerHTML]="highlightedRaw()"></pre>
           </details>
         </div>
       } @else {
@@ -65,75 +93,53 @@ import { InspectorService } from '../inspector.service';
     .response-label { font-size: 11px; font-weight: 600; color: var(--text-muted); letter-spacing: 0.06em; text-transform: uppercase; }
     .response-meta { display: flex; align-items: center; gap: 6px; }
     .duration-badge {
-      font-size: 11px;
-      font-family: var(--mono);
-      padding: 1px 7px;
-      border-radius: 10px;
-      background: rgba(74,222,128,0.1);
-      color: var(--success);
+      font-size: 11px; font-family: var(--mono); padding: 1px 7px; border-radius: 10px;
+      background: rgba(74,222,128,0.1); color: var(--success);
     }
     .duration-badge.error { background: rgba(248,113,113,0.1); color: var(--error); }
     .btn-sm { padding: 2px 8px; font-size: 11px; }
     .loading {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 20px;
-      color: var(--text-muted);
-      font-size: 13px;
+      display: flex; align-items: center; gap: 8px; padding: 20px;
+      color: var(--text-muted); font-size: 13px;
     }
     .spinner {
-      width: 14px; height: 14px;
-      border: 2px solid var(--border);
-      border-top-color: var(--accent);
-      border-radius: 50%;
+      width: 14px; height: 14px; border: 2px solid var(--border);
+      border-top-color: var(--accent); border-radius: 50%;
       animation: spin 0.7s linear infinite;
     }
     @keyframes spin { to { transform: rotate(360deg); } }
     .response-box {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 12px;
-      overflow: auto;
-      max-height: 400px;
+      background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 12px; overflow: auto; max-height: 400px;
     }
     .error-box { border-color: rgba(248,113,113,0.3); background: rgba(248,113,113,0.04); }
     .error-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
     .error-tag {
-      font-size: 10px;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--error);
-      background: rgba(248,113,113,0.1);
-      padding: 1px 7px;
-      border-radius: 10px;
-      border: 1px solid rgba(248,113,113,0.2);
+      font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+      color: var(--error); background: rgba(248,113,113,0.1);
+      padding: 1px 7px; border-radius: 10px; border: 1px solid rgba(248,113,113,0.2);
     }
-    .error-code {
-      font-size: 11px;
-      font-family: var(--mono);
-      color: var(--text-muted);
-    }
+    .error-code { font-size: 11px; font-family: var(--mono); color: var(--text-muted); }
     .error-msg { color: var(--error); white-space: pre-wrap; }
     .response-pre {
-      white-space: pre-wrap;
-      word-break: break-word;
-      font-size: 12px;
-      line-height: 1.65;
-      color: var(--text);
-      margin: 0;
+      white-space: pre-wrap; word-break: break-word; font-size: 12px;
+      line-height: 1.65; color: var(--text); margin: 0;
     }
     .response-image { max-width: 100%; border-radius: var(--radius-sm); }
     .raw-details { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 8px; }
     .raw-details summary { font-size: 11px; color: var(--text-muted); cursor: pointer; }
     .raw { color: var(--text-muted); margin-top: 6px; }
     .response-empty { padding: 20px; color: var(--text-muted); font-size: 13px; text-align: center; }
+    :host ::ng-deep .jk { color: #c9b8ff; }
+    :host ::ng-deep .js { color: #a3e8b0; }
+    :host ::ng-deep .jn { color: #f8b878; }
+    :host ::ng-deep .jb { color: #7ec8e3; }
+    :host ::ng-deep .jnull { color: #f87171; }
   `],
 })
 export class ResponseViewerComponent {
   private inspector = inject(InspectorService);
+  private sanitizer = inject(DomSanitizer);
 
   readonly result = this.inspector.lastResponse;
   readonly error = this.inspector.lastError;
@@ -150,7 +156,6 @@ export class ResponseViewerComponent {
   readonly parsedError = computed(() => {
     const e = this.error();
     if (!e) return null;
-    // Parse "MCP error -32602: Input validation error: ..." format
     const match = e.match(/MCP error (-?\d+):\s*(.+)/);
     if (match) return { code: match[1], message: match[2] };
     return { code: null, message: e };
@@ -160,9 +165,7 @@ export class ResponseViewerComponent {
     const pe = this.parsedError();
     if (!pe) return '';
     let msg = pe.message;
-    // Strip "[ngx-mcp] " prefix
     msg = msg.replace(/^\[ngx-mcp\]\s*/, '');
-    // Try to extract field-level error
     const fieldMatch = msg.match(/at\s+(\w+)$/);
     if (fieldMatch) {
       const field = fieldMatch[1];
@@ -172,19 +175,28 @@ export class ResponseViewerComponent {
     return msg;
   });
 
+  isJsonText(text: string): boolean {
+    const t = text.trim();
+    return t.startsWith('{') || t.startsWith('[');
+  }
+
+  highlightedText(text: string): SafeHtml {
+    try {
+      const formatted = JSON.stringify(JSON.parse(text), null, 2);
+      return this.sanitizer.bypassSecurityTrustHtml(syntaxHighlight(formatted));
+    } catch {
+      return this.sanitizer.bypassSecurityTrustHtml(escapeHtml(text));
+    }
+  }
+
+  highlightedRaw(): SafeHtml {
+    return this.sanitizer.bypassSecurityTrustHtml(syntaxHighlight(this.rawJson()));
+  }
+
   copy(): void {
     navigator.clipboard.writeText(this.rawJson()).then(() => {
       this.copied.set(true);
       setTimeout(() => this.copied.set(false), 1500);
     });
-  }
-
-  tryFormat(text: string): string {
-    try {
-      const parsed = JSON.parse(text);
-      return JSON.stringify(parsed, null, 2);
-    } catch {
-      return text;
-    }
   }
 }
