@@ -4,11 +4,12 @@ import { McpJsonSchema } from '@niklascoding/ngx-mcp';
 import { InspectorService } from '../inspector.service';
 import { JsonEditorComponent } from '../json-editor/json-editor.component';
 import { ResponseViewerComponent } from '../response-viewer/response-viewer.component';
+import { SchemaFormComponent } from '../schema-form/schema-form.component';
 
 @Component({
   selector: 'app-tool-detail',
   standalone: true,
-  imports: [JsonEditorComponent, ResponseViewerComponent, FormsModule],
+  imports: [JsonEditorComponent, ResponseViewerComponent, FormsModule, SchemaFormComponent],
   host: { style: 'display: flex; flex-direction: column; overflow-y: auto;' },
   template: `
     <section class="detail">
@@ -44,53 +45,32 @@ import { ResponseViewerComponent } from '../response-viewer/response-viewer.comp
             <p class="tool-desc">{{ tool()!.description }}</p>
           }
 
-          <!-- Schema properties -->
-          @if (hasProperties()) {
-            <div class="schema-grid">
-              @for (entry of propertyEntries(); track entry.key) {
-                <div class="schema-row">
-                  <div class="prop-left">
-                    <span class="prop-name mono">{{ entry.key }}</span>
-                    <div class="prop-tags">
-                      <span class="badge badge-type">{{ entry.schema.type ?? 'any' }}</span>
-                      @if (isRequired(entry.key)) {
-                        <span class="badge badge-required">required</span>
-                      } @else {
-                        <span class="badge badge-optional">optional</span>
-                      }
-                    </div>
-                  </div>
-                  <div class="prop-right">
-                    @if (entry.schema.description) {
-                      <span class="prop-desc">{{ entry.schema.description }}</span>
-                    }
-                    @if (getEnum(entry.key); as enums) {
-                      <div class="enum-row">
-                        @for (v of enums; track v) {
-                          <span class="enum-chip mono">{{ v }}</span>
-                        }
-                      </div>
-                    }
-                  </div>
-                </div>
-              }
-            </div>
-
-            <div class="example-block">
-              <span class="example-label">Example</span>
-              <pre class="example-json mono">{{ exampleJson() }}</pre>
-              <button class="btn-ghost example-load-btn" (click)="loadExample()">Load</button>
-            </div>
-          }
-
           <div class="call-section">
-            <app-json-editor #editor (runRequested)="run()" />
+            <!-- Input mode toggle -->
+            @if (hasProperties()) {
+              <div class="input-toggle">
+                <button class="toggle-btn" [class.active]="useForm()" (click)="useForm.set(true)">Form</button>
+                <button class="toggle-btn" [class.active]="!useForm()" (click)="useForm.set(false)">JSON</button>
+              </div>
+            }
+
+            @if (useForm() && hasProperties()) {
+              <app-schema-form
+                [schema]="tool()!.inputSchema"
+                (argsChange)="formArgs.set($event)"
+              />
+            } @else {
+              <app-json-editor #editor (runRequested)="run()" />
+              @if (!hasProperties()) {
+                <div class="no-args-hint">This tool takes no arguments</div>
+              }
+            }
 
             <div class="run-row">
               <button
                 class="btn-primary run-btn"
                 (click)="run()"
-                [disabled]="!editor.isValid() || isLoading()"
+                [disabled]="(!useForm() && !canRunJson()) || isLoading()"
               >
                 @if (isLoading()) { Running… } @else { ▶ Run Tool }
               </button>
@@ -159,46 +139,19 @@ import { ResponseViewerComponent } from '../response-viewer/response-viewer.comp
     .tool-name { font-size: 16px; font-weight: 600; color: var(--text); }
     .tool-badges { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
     .tool-desc { color: var(--text-muted); font-size: 13px; line-height: 1.6; max-width: 600px; }
-    .schema-grid {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      background: var(--bg-panel);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 10px 14px;
-    }
-    .schema-row {
-      display: flex;
-      align-items: flex-start;
-      gap: 12px;
-    }
-    .prop-left {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      min-width: 130px;
-    }
-    .prop-tags { display: flex; gap: 4px; flex-wrap: wrap; }
-    .prop-right {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      flex: 1;
-      padding-top: 2px;
-    }
-    .prop-name { font-size: 12px; font-weight: 600; color: var(--text); }
-    .prop-desc { font-size: 12px; color: var(--text-muted); line-height: 1.4; }
-    .enum-row { display: flex; gap: 4px; flex-wrap: wrap; }
-    .enum-chip {
-      font-size: 10px;
-      padding: 1px 6px;
-      border-radius: 4px;
-      background: rgba(124,106,247,0.1);
-      color: var(--accent);
-      border: 1px solid rgba(124,106,247,0.2);
-    }
     .call-section { display: flex; flex-direction: column; gap: 10px; }
+    .input-toggle {
+      display: flex; gap: 2px; padding: 2px; background: var(--bg); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); width: fit-content;
+    }
+    .toggle-btn {
+      padding: 4px 14px; font-size: 12px; border-radius: calc(var(--radius-sm) - 1px);
+      background: transparent; color: var(--text-muted); cursor: pointer; border: none;
+      transition: all 0.15s;
+    }
+    .toggle-btn.active { background: var(--accent); color: #fff; }
+    .toggle-btn:hover:not(.active) { color: var(--text); }
+    .no-args-hint { font-size: 12px; color: var(--text-muted); padding: 6px 0; font-style: italic; }
     .run-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .run-btn { padding: 8px 20px; font-size: 13px; font-weight: 500; }
     .curl-btn { padding: 6px 12px; font-size: 12px; }
@@ -209,50 +162,10 @@ import { ResponseViewerComponent } from '../response-viewer/response-viewer.comp
     }
     .save-name-input:focus { border-color: var(--accent); outline: none; }
     .save-confirm-btn { padding: 5px 12px; height: 32px; font-size: 12px; }
-    .example-block {
-      display: flex;
-      align-items: flex-start;
-      gap: 10px;
-      background: var(--bg-panel);
-      border: 1px solid var(--border);
-      border-left: 3px solid var(--accent);
-      border-radius: var(--radius);
-      padding: 8px 12px;
-    }
-    .example-label {
-      font-size: 10px;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--accent);
-      padding-top: 2px;
-      white-space: nowrap;
-      min-width: 48px;
-    }
-    .example-json {
-      flex: 1;
-      font-size: 11px;
-      color: var(--text-muted);
-      margin: 0;
-      white-space: pre-wrap;
-      word-break: break-all;
-      line-height: 1.5;
-    }
-    .example-load-btn {
-      font-size: 11px;
-      padding: 2px 8px;
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      cursor: pointer;
-      white-space: nowrap;
-      color: var(--text-muted);
-      background: transparent;
-    }
-    .example-load-btn:hover { color: var(--text); border-color: var(--accent); }
   `],
 })
 export class ToolDetailComponent {
-  @ViewChild('editor') editorRef!: JsonEditorComponent;
+  @ViewChild('editor') editorRef?: JsonEditorComponent;
 
   private inspector = inject(InspectorService);
   readonly tool = this.inspector.selectedTool;
@@ -261,6 +174,8 @@ export class ToolDetailComponent {
   readonly curlCopied = signal(false);
   readonly savingName = signal(false);
   readonly saveName = signal('');
+  readonly useForm = signal(true);
+  readonly formArgs = signal<Record<string, unknown>>({});
 
   tryDemo(): void {
     this.inspector.connectDemo();
@@ -275,21 +190,6 @@ export class ToolDetailComponent {
   readonly hasProperties = computed(() =>
     Object.keys(this.tool()?.inputSchema.properties ?? {}).length > 0,
   );
-  readonly propertyEntries = computed(() =>
-    Object.entries(this.tool()?.inputSchema.properties ?? {}).map(([key, schema]) => ({
-      key,
-      schema: schema as McpJsonSchema,
-    })),
-  );
-  readonly exampleJson = computed(() => {
-    const props = this.tool()?.inputSchema.properties ?? {};
-    const obj: Record<string, unknown> = {};
-    for (const [key, raw] of Object.entries(props)) {
-      const prop = raw as any;
-      obj[key] = this.exampleValue(prop);
-    }
-    return Object.keys(obj).length ? JSON.stringify(obj, null, 2) : '{}';
-  });
 
   constructor() {}
 
@@ -297,41 +197,28 @@ export class ToolDetailComponent {
     return this.requiredProps().includes(key);
   }
 
-  getEnum(key: string): string[] | null {
-    const prop = (this.tool()?.inputSchema.properties ?? {})[key] as any;
-    return prop?.enum?.length ? prop.enum : null;
-  }
-
-  loadExample(): void {
-    this.editorRef?.setValue(this.exampleJson());
-  }
-
-  private exampleValue(prop: any): unknown {
-    if (prop.description) {
-      const m = prop.description.match(/e\.g\.?,?\s*"([^"]+)"/i)
-              ?? prop.description.match(/e\.g\.?,?\s+(https?:\/\/\S+)/i);
-      if (m) return m[1];
-    }
-    if (prop.enum?.length) return prop.enum[0];
-    if (prop.default !== undefined) return prop.default;
-    if (prop.type === 'boolean') return false;
-    if (prop.type === 'number' || prop.type === 'integer') return 0;
-    if (prop.type === 'array') return [];
-    if (prop.type === 'object') return {};
-    return '';
+  canRunJson(): boolean {
+    return this.editorRef?.isValid() ?? true;
   }
 
   run(): void {
     const tool = this.tool();
-    if (!tool || !this.editorRef) return;
-    const args = this.editorRef.getParsed() ?? {};
+    if (!tool) return;
+    let args: Record<string, unknown>;
+    if (this.useForm() && this.hasProperties()) {
+      args = this.formArgs();
+    } else {
+      args = this.editorRef?.getParsed() ?? {};
+    }
     this.inspector.runTool(tool.name, args);
   }
 
   copyCurl(): void {
     const tool = this.tool();
-    if (!tool || !this.editorRef) return;
-    const args = this.editorRef.getParsed() ?? {};
+    if (!tool) return;
+    const args = this.useForm() && this.hasProperties()
+      ? this.formArgs()
+      : (this.editorRef?.getParsed() ?? {});
     const curl = this.inspector.generateCurl(tool.name, args);
     navigator.clipboard.writeText(curl).then(() => {
       this.curlCopied.set(true);
@@ -350,8 +237,10 @@ export class ToolDetailComponent {
 
   confirmSave(): void {
     const tool = this.tool();
-    if (!tool || !this.editorRef) return;
-    const args = this.editorRef.getParsed() ?? {};
+    if (!tool) return;
+    const args = this.useForm() && this.hasProperties()
+      ? this.formArgs()
+      : (this.editorRef?.getParsed() ?? {});
     this.inspector.saveCollection(this.saveName(), tool.name, args);
     this.savingName.set(false);
   }
