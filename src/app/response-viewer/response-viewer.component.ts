@@ -3,12 +3,9 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { JsonPipe } from '@angular/common';
 import { McpToolResult } from '@niklascoding/ngx-mcp';
 import { InspectorService } from '../inspector.service';
+
 function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 function syntaxHighlight(json: string): string {
@@ -24,6 +21,31 @@ function syntaxHighlight(json: string): string {
       return match;
     },
   );
+}
+
+function renderMarkdown(text: string): string {
+  let html = escapeHtml(text);
+  html = html.replace(/```[\w]*\n?([\s\S]*?)```/g, '<pre class="md-code"><code>$1</code></pre>');
+  html = html.replace(/`([^`]+)`/g, '<code class="md-inline-code">$1</code>');
+  html = html.replace(/^### (.+)$/gm, '<h5 class="md-h">$1</h5>');
+  html = html.replace(/^## (.+)$/gm, '<h4 class="md-h">$1</h4>');
+  html = html.replace(/^# (.+)$/gm, '<h3 class="md-h">$1</h3>');
+  html = html.replace(/\*\*\*(.+?)\*\*\*/g, '<strong><em>$1</em></strong>');
+  html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  html = html.replace(/\*(.+?)\*/g, '<em>$1</em>');
+  html = html.replace(/^[*\-] (.+)$/gm, '<li>$1</li>');
+  html = html.replace(/(<li>[\s\S]*?<\/li>\n?)+/g, '<ul class="md-ul">$&</ul>');
+  html = html.replace(/^---$/gm, '<hr class="md-hr" />');
+  html = html.replace(/\n\n+/g, '</p><p class="md-p">');
+  html = '<p class="md-p">' + html + '</p>';
+  html = html.replace(/<p class="md-p"><\/p>/g, '');
+  html = html.replace(/<p class="md-p">(<(?:h[3-5]|ul|pre|hr)[^>]*>)/g, '$1');
+  html = html.replace(/(<\/(?:h[3-5]|ul|pre|hr)>)<\/p>/g, '$1');
+  return html;
+}
+
+function looksLikeMarkdown(text: string): boolean {
+  return /^#{1,3} |^\*\*|\* |\*\*|```/.test(text);
 }
 
 @Component({
@@ -67,7 +89,17 @@ function syntaxHighlight(json: string): string {
             @if (content.type === 'text') {
               @if (isJsonText(content.text)) {
                 <pre class="mono response-pre" [innerHTML]="highlightedText(content.text)"></pre>
+              } @else if (!showRaw() && looksLikeMarkdown(content.text)) {
+                <div class="md-toggle-row">
+                  <button class="btn-ghost btn-xs" (click)="showRaw.set(true)">Raw</button>
+                </div>
+                <div class="md-body" [innerHTML]="renderedMarkdown(content.text)"></div>
               } @else {
+                @if (looksLikeMarkdown(content.text)) {
+                  <div class="md-toggle-row">
+                    <button class="btn-ghost btn-xs" (click)="showRaw.set(false)">Markdown</button>
+                  </div>
+                }
                 <pre class="mono response-pre">{{ content.text }}</pre>
               }
             } @else if (content.type === 'image') {
@@ -154,6 +186,19 @@ function syntaxHighlight(json: string): string {
     :host ::ng-deep .jn { color: #f8b878; }
     :host ::ng-deep .jb { color: #7ec8e3; }
     :host ::ng-deep .jnull { color: #f87171; }
+    .btn-xs { padding: 1px 7px; font-size: 10px; }
+    .md-toggle-row { display: flex; justify-content: flex-end; margin-bottom: 4px; }
+    .md-body { font-size: 13px; line-height: 1.65; color: var(--text); }
+    :host ::ng-deep .md-h { color: var(--text); font-weight: 600; margin: 10px 0 4px; }
+    :host ::ng-deep h3.md-h { font-size: 15px; }
+    :host ::ng-deep h4.md-h { font-size: 13px; }
+    :host ::ng-deep h5.md-h { font-size: 12px; }
+    :host ::ng-deep .md-p { margin: 0 0 8px; }
+    :host ::ng-deep .md-ul { padding-left: 18px; margin: 4px 0 8px; }
+    :host ::ng-deep .md-ul li { margin-bottom: 2px; }
+    :host ::ng-deep .md-code { background: rgba(255,255,255,0.05); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; font-size: 11px; overflow-x: auto; margin: 6px 0; white-space: pre; }
+    :host ::ng-deep .md-inline-code { background: rgba(124,106,247,0.12); color: var(--accent); padding: 1px 5px; border-radius: 3px; font-family: var(--mono); font-size: 11px; }
+    :host ::ng-deep .md-hr { border: none; border-top: 1px solid var(--border); margin: 10px 0; }
     .wire-details {
       border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-panel);
     }
@@ -180,6 +225,7 @@ export class ResponseViewerComponent {
   readonly isLoading = this.inspector.isLoading;
   readonly wire = this.inspector.lastWire;
   readonly copied = signal(false);
+  readonly showRaw = signal(false);
 
   readonly hasError = computed(() => !!this.error());
 
@@ -212,6 +258,14 @@ export class ResponseViewerComponent {
   isJsonText(text: string): boolean {
     const t = text.trim();
     return t.startsWith('{') || t.startsWith('[');
+  }
+
+  looksLikeMarkdown(text: string): boolean {
+    return looksLikeMarkdown(text);
+  }
+
+  renderedMarkdown(text: string): SafeHtml {
+    return this.sanitizer.bypassSecurityTrustHtml(renderMarkdown(text));
   }
 
   highlightedText(text: string): SafeHtml {
