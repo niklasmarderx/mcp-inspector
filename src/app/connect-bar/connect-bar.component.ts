@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { InspectorService } from '../inspector.service';
 
@@ -72,6 +72,13 @@ const DEMO_SERVERS = [
           @else if (isConnected()) { Disconnect }
           @else { Connect }
         </button>
+
+        <!-- Share button -->
+        @if (isConnected()) {
+          <button class="btn-ghost share-btn" (click)="share()" [title]="shareLabel()">
+            @if (sharedCopied()) { ✓ Copied } @else { 🔗 Share }
+          </button>
+        }
       </div>
 
       @if (serverInfo()) {
@@ -125,6 +132,7 @@ const DEMO_SERVERS = [
       background: #2a2a2e; border: 1px solid #4a4a55; color: #a0a0aa; border-radius: 4px;
     }
     .connect-btn { height: 32px; white-space: nowrap; min-width: 90px; }
+    .share-btn { height: 32px; padding: 0 10px; font-size: 12px; white-space: nowrap; }
     .server-info {
       display: flex; align-items: center; gap: 6px; white-space: nowrap;
       padding: 0 8px; border-left: 1px solid var(--border);
@@ -145,9 +153,18 @@ export class ConnectBarComponent {
   readonly connectionError = this.inspector.connectionError;
   readonly serverHistory = this.inspector.serverHistory;
   readonly showDropdown = signal(false);
+  readonly sharedCopied = signal(false);
   readonly demoServers = DEMO_SERVERS;
 
+  readonly shareLabel = computed(() => {
+    const tool = this.inspector.selectedTool();
+    return tool ? `Share link to ${tool.name}` : 'Copy share link';
+  });
+
   constructor() {
+    if (this.inspector.shouldAutoConnect) {
+      setTimeout(() => this.onConnect(), 100);
+    }
     document.addEventListener('click', () => this.showDropdown.set(false));
   }
 
@@ -162,5 +179,14 @@ export class ConnectBarComponent {
     } else {
       this.inspector.connect(this.url(), this.transport());
     }
+  }
+
+  share(): void {
+    const tool = this.inspector.selectedTool();
+    const shareUrl = this.inspector.getShareUrl(tool?.name);
+    navigator.clipboard.writeText(shareUrl).then(() => {
+      this.sharedCopied.set(true);
+      setTimeout(() => this.sharedCopied.set(false), 2000);
+    });
   }
 }
