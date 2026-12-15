@@ -127,6 +127,10 @@ export class JsonEditorComponent {
     try { return JSON.parse(this.value()); } catch { return null; }
   }
 
+  setValue(json: string): void {
+    this.value.set(json);
+  }
+
   getEventValue(e: Event): string {
     return (e.target as HTMLTextAreaElement).value;
   }

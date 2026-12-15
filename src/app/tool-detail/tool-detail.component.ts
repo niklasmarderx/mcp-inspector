@@ -72,6 +72,12 @@ import { ResponseViewerComponent } from '../response-viewer/response-viewer.comp
                 </div>
               }
             </div>
+
+            <div class="example-block">
+              <span class="example-label">Example</span>
+              <pre class="example-json mono">{{ exampleJson() }}</pre>
+              <button class="btn-ghost example-load-btn" (click)="loadExample()">Load</button>
+            </div>
           }
 
           <div class="call-section">
@@ -156,6 +162,46 @@ import { ResponseViewerComponent } from '../response-viewer/response-viewer.comp
     }
     .call-section { display: flex; flex-direction: column; gap: 10px; }
     .run-btn { align-self: flex-start; padding: 8px 20px; font-size: 13px; font-weight: 500; }
+    .example-block {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: var(--radius);
+      padding: 8px 12px;
+    }
+    .example-label {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--accent);
+      padding-top: 2px;
+      white-space: nowrap;
+      min-width: 48px;
+    }
+    .example-json {
+      flex: 1;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin: 0;
+      white-space: pre-wrap;
+      word-break: break-all;
+      line-height: 1.5;
+    }
+    .example-load-btn {
+      font-size: 11px;
+      padding: 2px 8px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      cursor: pointer;
+      white-space: nowrap;
+      color: var(--text-muted);
+      background: transparent;
+    }
+    .example-load-btn:hover { color: var(--text); border-color: var(--accent); }
   `],
 })
 export class ToolDetailComponent {
@@ -181,6 +227,15 @@ export class ToolDetailComponent {
       schema: schema as McpJsonSchema,
     })),
   );
+  readonly exampleJson = computed(() => {
+    const props = this.tool()?.inputSchema.properties ?? {};
+    const obj: Record<string, unknown> = {};
+    for (const [key, raw] of Object.entries(props)) {
+      const prop = raw as any;
+      obj[key] = this.exampleValue(prop);
+    }
+    return Object.keys(obj).length ? JSON.stringify(obj, null, 2) : '{}';
+  });
 
   constructor() {}
 
@@ -191,6 +246,25 @@ export class ToolDetailComponent {
   getEnum(key: string): string[] | null {
     const prop = (this.tool()?.inputSchema.properties ?? {})[key] as any;
     return prop?.enum?.length ? prop.enum : null;
+  }
+
+  loadExample(): void {
+    this.editorRef?.setValue(this.exampleJson());
+  }
+
+  private exampleValue(prop: any): unknown {
+    if (prop.description) {
+      const m = prop.description.match(/e\.g\.?,?\s*"([^"]+)"/i)
+              ?? prop.description.match(/e\.g\.?,?\s+(https?:\/\/\S+)/i);
+      if (m) return m[1];
+    }
+    if (prop.enum?.length) return prop.enum[0];
+    if (prop.default !== undefined) return prop.default;
+    if (prop.type === 'boolean') return false;
+    if (prop.type === 'number' || prop.type === 'integer') return 0;
+    if (prop.type === 'array') return [];
+    if (prop.type === 'object') return {};
+    return '';
   }
 
   run(): void {
