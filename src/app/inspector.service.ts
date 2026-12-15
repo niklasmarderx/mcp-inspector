@@ -25,11 +25,37 @@ export interface WireLog {
   response: unknown;
 }
 
+export interface EnvVar {
+  key: string;
+  value: string;
+}
+
+export interface SavedCollection {
+  id: string;
+  name: string;
+  toolName: string;
+  args: Record<string, unknown>;
+  serverUrl: string;
+  savedAt: string;
+}
+
 const HISTORY_KEY = 'mcp-inspector:server-history';
+const ENV_KEY = 'mcp-inspector:env-vars';
+const COLL_KEY = 'mcp-inspector:collections';
 const MAX_SERVER_HISTORY = 10;
 
 function readServerHistory(): string[] {
   try { return JSON.parse(localStorage.getItem(HISTORY_KEY) ?? '[]'); }
+  catch { return []; }
+}
+
+function readEnvVars(): EnvVar[] {
+  try { return JSON.parse(localStorage.getItem(ENV_KEY) ?? '[]'); }
+  catch { return []; }
+}
+
+function readCollections(): SavedCollection[] {
+  try { return JSON.parse(localStorage.getItem(COLL_KEY) ?? '[]'); }
   catch { return []; }
 }
 
@@ -38,7 +64,6 @@ export class InspectorService {
   private mcp = inject(McpClientService);
   private historyCounter = 0;
 
-  // URL params read once on startup
   private readonly _params = new URLSearchParams(window.location.search);
   readonly initialUrl = this._params.get('url') ?? '';
   readonly initialTool = this._params.get('tool') ?? '';
@@ -66,6 +91,8 @@ export class InspectorService {
 
   readonly history = signal<CallHistoryEntry[]>([]);
   readonly serverHistory = signal<string[]>(readServerHistory());
+  readonly envVars = signal<EnvVar[]>(readEnvVars());
+  readonly collections = signal<SavedCollection[]>(readCollections());
 
   connect(url: string, transport: 'streamable-http' | 'http-sse'): void {
     this.serverUrl.set(url);
@@ -168,11 +195,46 @@ export class InspectorService {
     return location.origin + location.pathname + '?' + params.toString();
   }
 
+  resolveEnvVars(json: string): string {
+    const vars = this.envVars();
+    if (!vars.length) return json;
+    return vars.reduce((s, v) => s.replaceAll(`{{${v.key}}}`, v.value), json);
+  }
+
+  setEnvVars(vars: EnvVar[]): void {
+    this.envVars.set(vars);
+    try { localStorage.setItem(ENV_KEY, JSON.stringify(vars)); } catch {}
+  }
+
+  saveCollection(name: string, toolName: string, args: Record<string, unknown>): void {
+    const entry: SavedCollection = {
+      id: Date.now().toString(),
+      name: name.trim() || toolName,
+      toolName,
+      args,
+      serverUrl: this.serverUrl(),
+      savedAt: new Date().toISOString(),
+    };
+    const updated = [entry, ...this.collections()].slice(0, 50);
+    this.collections.set(updated);
+    try { localStorage.setItem(COLL_KEY, JSON.stringify(updated)); } catch {}
+  }
+
+  deleteCollection(id: string): void {
+    const updated = this.collections().filter((c) => c.id !== id);
+    this.collections.set(updated);
+    try { localStorage.setItem(COLL_KEY, JSON.stringify(updated)); } catch {}
+  }
+
+  loadCollection(entry: SavedCollection): void {
+    const tool = this.tools().find((t) => t.name === entry.toolName);
+    if (tool) this.selectTool(tool);
+  }
+
   private loadAll(): void {
     this.mcp.listTools().subscribe({
       next: (t) => {
         this.tools.set(t);
-        // Auto-select tool from URL param
         if (this.initialTool) {
           const match = t.find((tool) => tool.name === this.initialTool);
           if (match) this.selectTool(match);
@@ -194,7 +256,6 @@ export class InspectorService {
     const params = new URLSearchParams();
     if (url) params.set('url', url);
     if (toolName) params.set('tool', toolName);
-    const search = params.toString() ? '?' + params.toString() : location.pathname;
     history.replaceState(null, '', params.toString() ? '?' + params.toString() : location.pathname);
   }
 

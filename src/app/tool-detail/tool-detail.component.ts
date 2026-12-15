@@ -1,4 +1,5 @@
 import { Component, ViewChild, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { McpJsonSchema } from '@niklascoding/ngx-mcp';
 import { InspectorService } from '../inspector.service';
 import { JsonEditorComponent } from '../json-editor/json-editor.component';
@@ -7,7 +8,7 @@ import { ResponseViewerComponent } from '../response-viewer/response-viewer.comp
 @Component({
   selector: 'app-tool-detail',
   standalone: true,
-  imports: [JsonEditorComponent, ResponseViewerComponent],
+  imports: [JsonEditorComponent, ResponseViewerComponent, FormsModule],
   host: { style: 'display: flex; flex-direction: column; overflow-y: auto;' },
   template: `
     <section class="detail">
@@ -99,6 +100,25 @@ import { ResponseViewerComponent } from '../response-viewer/response-viewer.comp
               >
                 @if (curlCopied()) { ✓ Copied } @else { Copy cURL }
               </button>
+
+              @if (!savingName()) {
+                <button class="btn-ghost save-btn" (click)="startSave()" title="Save to collections">
+                  ☆ Save
+                </button>
+              } @else {
+                <input
+                  class="save-name-input mono"
+                  type="text"
+                  [ngModel]="saveName()"
+                  (ngModelChange)="saveName.set($event)"
+                  [placeholder]="tool()!.name"
+                  (keydown.enter)="confirmSave()"
+                  (keydown.escape)="cancelSave()"
+                  #saveInput
+                />
+                <button class="btn-primary save-confirm-btn" (click)="confirmSave()">Save</button>
+                <button class="btn-ghost" (click)="cancelSave()">✕</button>
+              }
             </div>
 
             <app-response-viewer #viewer />
@@ -171,9 +191,16 @@ import { ResponseViewerComponent } from '../response-viewer/response-viewer.comp
       border: 1px solid rgba(124,106,247,0.2);
     }
     .call-section { display: flex; flex-direction: column; gap: 10px; }
-    .run-row { display: flex; align-items: center; gap: 8px; }
+    .run-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .run-btn { padding: 8px 20px; font-size: 13px; font-weight: 500; }
     .curl-btn { padding: 6px 12px; font-size: 12px; }
+    .save-btn { padding: 6px 12px; font-size: 12px; }
+    .save-name-input {
+      padding: 5px 9px; height: 32px; font-size: 12px; border-radius: var(--radius-sm);
+      background: var(--bg); border: 1px solid var(--border); color: var(--text); min-width: 160px;
+    }
+    .save-name-input:focus { border-color: var(--accent); outline: none; }
+    .save-confirm-btn { padding: 5px 12px; height: 32px; font-size: 12px; }
     .example-block {
       display: flex;
       align-items: flex-start;
@@ -224,6 +251,8 @@ export class ToolDetailComponent {
   readonly isConnected = this.inspector.isConnected;
   readonly isLoading = this.inspector.isLoading;
   readonly curlCopied = signal(false);
+  readonly savingName = signal(false);
+  readonly saveName = signal('');
 
   readonly requiredProps = computed(() => this.tool()?.inputSchema.required ?? []);
   readonly optionalProps = computed(() => {
@@ -296,5 +325,22 @@ export class ToolDetailComponent {
       this.curlCopied.set(true);
       setTimeout(() => this.curlCopied.set(false), 2000);
     });
+  }
+
+  startSave(): void {
+    this.saveName.set('');
+    this.savingName.set(true);
+  }
+
+  cancelSave(): void {
+    this.savingName.set(false);
+  }
+
+  confirmSave(): void {
+    const tool = this.tool();
+    if (!tool || !this.editorRef) return;
+    const args = this.editorRef.getParsed() ?? {};
+    this.inspector.saveCollection(this.saveName(), tool.name, args);
+    this.savingName.set(false);
   }
 }

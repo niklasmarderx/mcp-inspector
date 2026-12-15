@@ -2,11 +2,12 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { InspectorService } from '../inspector.service';
 import { McpTool, McpResource, McpPrompt } from '@niklascoding/ngx-mcp';
+import { CollectionsComponent } from '../collections/collections.component';
 
 @Component({
   selector: 'app-sidebar',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, CollectionsComponent],
   host: { style: 'display: flex; flex-direction: column; overflow-y: auto;' },
   template: `
     <aside class="sidebar">
@@ -92,6 +93,8 @@ import { McpTool, McpResource, McpPrompt } from '@niklascoding/ngx-mcp';
       } @else {
         <p class="empty">None</p>
       }
+
+      <app-collections />
     </aside>
   `,
   styles: [`
