@@ -48,6 +48,42 @@ function looksLikeMarkdown(text: string): boolean {
   return /^#{1,3} |^\*\*|\* |\*\*|```/.test(text);
 }
 
+export interface DiffLine {
+  kind: 'same' | 'added' | 'removed';
+  text: string;
+}
+
+function computeDiff(oldLines: string[], newLines: string[]): DiffLine[] {
+  // Simple LCS-based line diff
+  const m = oldLines.length;
+  const n = newLines.length;
+  const dp: number[][] = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+  for (let i = m - 1; i >= 0; i--) {
+    for (let j = n - 1; j >= 0; j--) {
+      if (oldLines[i] === newLines[j]) {
+        dp[i][j] = 1 + dp[i + 1][j + 1];
+      } else {
+        dp[i][j] = Math.max(dp[i + 1][j], dp[i][j + 1]);
+      }
+    }
+  }
+  const result: DiffLine[] = [];
+  let i = 0, j = 0;
+  while (i < m || j < n) {
+    if (i < m && j < n && oldLines[i] === newLines[j]) {
+      result.push({ kind: 'same', text: oldLines[i] });
+      i++; j++;
+    } else if (j < n && (i >= m || dp[i][j + 1] >= dp[i + 1][j])) {
+      result.push({ kind: 'added', text: newLines[j] });
+      j++;
+    } else {
+      result.push({ kind: 'removed', text: oldLines[i] });
+      i++;
+    }
+  }
+  return result;
+}
+
 @Component({
   selector: 'app-response-viewer',
   standalone: true,
@@ -59,6 +95,11 @@ function looksLikeMarkdown(text: string): boolean {
         <div class="response-meta">
           @if (duration() !== null) {
             <span class="duration-badge" [class.error]="hasError()">{{ duration() }}ms</span>
+          }
+          @if (hasDiff()) {
+            <button class="btn-ghost btn-sm" [class.active]="showDiff()" (click)="showDiff.set(!showDiff())" title="Compare with previous run">
+              {{ showDiff() ? 'Hide diff' : 'Diff' }}
+            </button>
           }
           @if (result() && !hasError()) {
             <button class="btn-ghost btn-sm" (click)="copy()" title="Copy JSON">
@@ -73,6 +114,16 @@ function looksLikeMarkdown(text: string): boolean {
         <div class="loading">
           <span class="spinner"></span>
           <span>Running…</span>
+        </div>
+      } @else if (showDiff() && hasDiff()) {
+        <div class="response-box diff-box">
+          <div class="diff-legend">
+            <span class="diff-added-chip">+ added</span>
+            <span class="diff-removed-chip">- removed</span>
+          </div>
+          <pre class="mono response-pre diff-pre">@for (line of diffLines(); track $index) {
+            <span [class]="'diff-line diff-' + line.kind">{{ line.kind === 'added' ? '+ ' : line.kind === 'removed' ? '- ' : '  ' }}{{ line.text }}</span>
+          }</pre>
         </div>
       } @else if (error()) {
         <div class="response-box error-box">
@@ -150,6 +201,7 @@ function looksLikeMarkdown(text: string): boolean {
     }
     .duration-badge.error { background: rgba(248,113,113,0.1); color: var(--error); }
     .btn-sm { padding: 2px 8px; font-size: 11px; }
+    .btn-ghost.active { color: var(--accent); border-color: var(--accent); }
     .loading {
       display: flex; align-items: center; gap: 8px; padding: 20px;
       color: var(--text-muted); font-size: 13px;
@@ -200,6 +252,15 @@ function looksLikeMarkdown(text: string): boolean {
     :host ::ng-deep .md-code { background: rgba(255,255,255,0.05); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; font-size: 11px; overflow-x: auto; margin: 6px 0; white-space: pre; }
     :host ::ng-deep .md-inline-code { background: rgba(124,106,247,0.12); color: var(--accent); padding: 1px 5px; border-radius: 3px; font-family: var(--mono); font-size: 11px; }
     :host ::ng-deep .md-hr { border: none; border-top: 1px solid var(--border); margin: 10px 0; }
+    .diff-box { border-color: var(--border); }
+    .diff-legend { display: flex; gap: 10px; margin-bottom: 8px; }
+    .diff-added-chip { font-size: 10px; padding: 1px 7px; border-radius: 10px; background: rgba(74,222,128,0.12); color: var(--success); font-family: var(--mono); }
+    .diff-removed-chip { font-size: 10px; padding: 1px 7px; border-radius: 10px; background: rgba(248,113,113,0.12); color: var(--error); font-family: var(--mono); }
+    .diff-pre { display: block; }
+    :host ::ng-deep .diff-line { display: block; }
+    :host ::ng-deep .diff-added { color: var(--success); background: rgba(74,222,128,0.07); border-left: 2px solid var(--success); padding-left: 4px; }
+    :host ::ng-deep .diff-removed { color: var(--error); background: rgba(248,113,113,0.07); border-left: 2px solid var(--error); padding-left: 4px; }
+    :host ::ng-deep .diff-same { color: var(--text-muted); padding-left: 6px; }
     .wire-details {
       border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-panel);
     }
@@ -221,14 +282,27 @@ export class ResponseViewerComponent {
   private sanitizer = inject(DomSanitizer);
 
   readonly result = this.inspector.lastResponse;
+  readonly previousResult = this.inspector.previousResponse;
   readonly error = this.inspector.lastError;
   readonly duration = this.inspector.lastDuration;
   readonly isLoading = this.inspector.isLoading;
   readonly wire = this.inspector.lastWire;
   readonly copied = signal(false);
   readonly showRaw = signal(false);
+  readonly showDiff = signal(false);
 
   readonly hasError = computed(() => !!this.error());
+
+  readonly hasDiff = computed(() => !!this.result() && !!this.previousResult());
+
+  readonly diffLines = computed((): DiffLine[] => {
+    const prev = this.previousResult();
+    const curr = this.result();
+    if (!prev || !curr) return [];
+    const oldLines = JSON.stringify(prev, null, 2).split('\n');
+    const newLines = JSON.stringify(curr, null, 2).split('\n');
+    return computeDiff(oldLines, newLines);
+  });
 
   readonly rawJson = computed(() =>
     this.result() ? JSON.stringify(this.result(), null, 2) : '',

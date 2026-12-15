@@ -85,6 +85,7 @@ export class InspectorService {
 
   readonly isLoading = signal(false);
   readonly lastResponse = signal<McpToolResult | null>(null);
+  readonly previousResponse = signal<McpToolResult | null>(null);
   readonly lastError = signal<string | null>(null);
   readonly lastDuration = signal<number | null>(null);
   readonly lastWire = signal<WireLog | null>(null);
@@ -140,6 +141,7 @@ export class InspectorService {
     const start = Date.now();
     this.isLoading.set(true);
     this.lastError.set(null);
+    this.previousResponse.set(this.lastResponse());
     this.lastResponse.set(null);
     this.lastWire.set(null);
 
