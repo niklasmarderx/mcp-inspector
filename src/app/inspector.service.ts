@@ -59,6 +59,200 @@ function readCollections(): SavedCollection[] {
   catch { return []; }
 }
 
+// ─── Demo Mode ───────────────────────────────────────────────
+
+function randomUuid(): string {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+  });
+}
+
+const DEMO_TOOLS: McpTool[] = [
+  {
+    name: 'echo',
+    description: 'Echoes back your message — perfect for testing connectivity and latency',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        message: { type: 'string', description: 'The text to echo back' },
+        repeat: { type: 'integer', description: 'How many times to repeat (1–5)', default: 1 },
+      },
+      required: ['message'],
+    },
+  },
+  {
+    name: 'get_weather',
+    description: 'Get current weather conditions and forecast for any city worldwide',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        city: { type: 'string', description: 'City name, e.g. "Berlin" or "New York"' },
+        units: { type: 'string', enum: ['celsius', 'fahrenheit'], description: 'Temperature unit' },
+      },
+      required: ['city'],
+    },
+  },
+  {
+    name: 'generate_uuid',
+    description: 'Generate one or more random UUID v4 identifiers',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        count: { type: 'integer', description: 'Number of UUIDs to generate (1–10)', default: 1 },
+      },
+      required: [],
+    },
+  },
+  {
+    name: 'base64',
+    description: 'Encode text to Base64 or decode Base64 back to plain text',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['encode', 'decode'], description: 'encode or decode' },
+        text: { type: 'string', description: 'The text to process' },
+      },
+      required: ['action', 'text'],
+    },
+  },
+  {
+    name: 'search_repos',
+    description: 'Search GitHub repositories — returns name, stars, language, description',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'Search query, e.g. "mcp server typescript"' },
+        limit: { type: 'integer', description: 'Max results to return (1–10)', default: 5 },
+      },
+      required: ['query'],
+    },
+  },
+  {
+    name: 'calculate',
+    description: 'Safely evaluate a mathematical expression and return the result',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        expression: { type: 'string', description: 'Math expression, e.g. "2 + 2 * 10" or "sqrt(144)"' },
+      },
+      required: ['expression'],
+    },
+  },
+];
+
+const FAKE_REPO_NAMES = [
+  ['anthropics/mcp', 14200, 'TypeScript', 'Model Context Protocol SDK'],
+  ['modelcontextprotocol/servers', 9800, 'TypeScript', 'Reference MCP server implementations'],
+  ['niklasmarderx/toolbelt', 847, 'TypeScript', 'General-purpose MCP server with 15+ tools'],
+  ['punkpeye/fastmcp', 3200, 'TypeScript', 'Build MCP servers in seconds'],
+  ['wong2/chat-mcp', 2100, 'TypeScript', 'Chat with any MCP server via Claude'],
+  ['mcp-get/mcp-get', 1600, 'JavaScript', 'Package manager for MCP servers'],
+  ['mark3labs/mcp-go', 2400, 'Go', 'Go SDK for building MCP servers'],
+  ['modelcontextprotocol/python-sdk', 5600, 'Python', 'Official Python SDK for MCP'],
+  ['jlowin/fastmcp', 4100, 'Python', 'The fast, Pythonic way to build MCP servers'],
+  ['microsoft/markitdown', 3700, 'Python', 'Convert files to Markdown for use with LLMs'],
+];
+
+function runDemoTool(name: string, args: Record<string, unknown>): McpToolResult {
+  switch (name) {
+    case 'echo': {
+      const repeat = Math.min(5, Math.max(1, Number(args['repeat'] ?? 1)));
+      const lines = Array.from({ length: repeat }, () => args['message']);
+      return {
+        content: [{
+          type: 'text',
+          text: JSON.stringify({
+            echo: repeat === 1 ? args['message'] : lines,
+            timestamp: new Date().toISOString(),
+            server: 'MCP Inspector Demo',
+          }, null, 2),
+        }],
+      };
+    }
+    case 'get_weather': {
+      const city = String(args['city'] ?? 'Berlin');
+      const isFahrenheit = args['units'] === 'fahrenheit';
+      const tempC = Math.round(5 + Math.random() * 25);
+      const temp = isFahrenheit ? Math.round(tempC * 9 / 5 + 32) : tempC;
+      const conditions = ['sunny', 'partly cloudy', 'cloudy', 'light rain', 'overcast'];
+      return {
+        content: [{
+          type: 'text',
+          text: JSON.stringify({
+            city,
+            temperature: `${temp}°${isFahrenheit ? 'F' : 'C'}`,
+            condition: conditions[Math.floor(Math.random() * conditions.length)],
+            humidity: `${Math.round(40 + Math.random() * 50)}%`,
+            windSpeed: `${Math.round(5 + Math.random() * 30)} km/h`,
+            uvIndex: Math.round(1 + Math.random() * 7),
+            forecast: ['Tomorrow: similar conditions', 'Thursday: rain likely', 'Weekend: clearing up'],
+            source: 'Demo Server (simulated data)',
+          }, null, 2),
+        }],
+      };
+    }
+    case 'generate_uuid': {
+      const count = Math.min(10, Math.max(1, Number(args['count'] ?? 1)));
+      const uuids = Array.from({ length: count }, () => randomUuid());
+      return {
+        content: [{ type: 'text', text: count === 1 ? uuids[0] : JSON.stringify(uuids, null, 2) }],
+      };
+    }
+    case 'base64': {
+      const text = String(args['text'] ?? '');
+      if (args['action'] === 'decode') {
+        try {
+          return { content: [{ type: 'text', text: atob(text) }] };
+        } catch {
+          return { content: [{ type: 'text', text: 'Error: invalid Base64 input' }] };
+        }
+      }
+      return { content: [{ type: 'text', text: btoa(unescape(encodeURIComponent(text))) }] };
+    }
+    case 'search_repos': {
+      const query = String(args['query'] ?? '').toLowerCase();
+      const limit = Math.min(10, Math.max(1, Number(args['limit'] ?? 5)));
+      const results = FAKE_REPO_NAMES
+        .filter(([name, , , desc]) =>
+          String(name).toLowerCase().includes(query) ||
+          String(desc).toLowerCase().includes(query) ||
+          query.length < 3
+        )
+        .slice(0, limit)
+        .map(([name, stars, lang, desc]) => ({
+          name, stars, language: lang, description: desc,
+          url: `https://github.com/${name}`,
+        }));
+      return { content: [{ type: 'text', text: JSON.stringify(results, null, 2) }] };
+    }
+    case 'calculate': {
+      const expr = String(args['expression'] ?? '');
+      const safe = expr.replace(/sqrt/g, 'Math.sqrt')
+        .replace(/pow/g, 'Math.pow')
+        .replace(/abs/g, 'Math.abs')
+        .replace(/floor/g, 'Math.floor')
+        .replace(/ceil/g, 'Math.ceil')
+        .replace(/round/g, 'Math.round')
+        .replace(/pi/gi, 'Math.PI')
+        .replace(/e(?![a-zA-Z])/g, 'Math.E');
+      if (/[^0-9+\-*/(). ,MathsqrtpowabsflorceilroundPI\s]/.test(safe)) {
+        return { content: [{ type: 'text', text: `Error: expression contains unsupported characters` }] };
+      }
+      try {
+        const result = Function(`"use strict"; return (${safe})`)();
+        return { content: [{ type: 'text', text: `${expr} = ${result}` }] };
+      } catch {
+        return { content: [{ type: 'text', text: `Error: could not evaluate "${expr}"` }] };
+      }
+    }
+    default:
+      return { content: [{ type: 'text', text: `Tool "${name}" not found in demo server` }] };
+  }
+}
+
+// ─── Service ─────────────────────────────────────────────────
+
 @Injectable({ providedIn: 'root' })
 export class InspectorService {
   private mcp = inject(McpClientService);
@@ -71,8 +265,9 @@ export class InspectorService {
 
   readonly connectionState = this.mcp.connectionState;
   readonly connectionError = this.mcp.connectionError;
-  readonly isConnected = computed(() => this.mcp.connectionState() === 'connected');
-  readonly isConnecting = computed(() => this.mcp.connectionState() === 'connecting');
+  readonly isDemoMode = signal(false);
+  readonly isConnected = computed(() => this.isDemoMode() || this.mcp.connectionState() === 'connected');
+  readonly isConnecting = computed(() => !this.isDemoMode() && this.mcp.connectionState() === 'connecting');
 
   readonly serverUrl = signal(this.initialUrl || 'http://localhost:3001/mcp');
   readonly transport = signal<'streamable-http' | 'http-sse'>('streamable-http');
@@ -98,7 +293,22 @@ export class InspectorService {
   readonly pingMs = signal<number | null>(null);
   readonly isPinging = signal(false);
 
+  connectDemo(): void {
+    this.tools.set(DEMO_TOOLS);
+    this.resources.set([]);
+    this.prompts.set([]);
+    this.selectedTool.set(null);
+    this.lastResponse.set(null);
+    this.lastError.set(null);
+    this.lastWire.set(null);
+    this.serverInfo.set({ name: 'Demo Server', version: '1.0' } as McpServerInfo);
+    this.isDemoMode.set(true);
+    this.pingMs.set(Math.round(10 + Math.random() * 30));
+    this.serverUrl.set('demo://localhost');
+  }
+
   connect(url: string, transport: 'streamable-http' | 'http-sse'): void {
+    this.isDemoMode.set(false);
     this.serverUrl.set(url);
     this.transport.set(transport);
     this.tools.set([]);
@@ -122,7 +332,11 @@ export class InspectorService {
   }
 
   disconnect(): void {
-    this.mcp.disconnect();
+    if (this.isDemoMode()) {
+      this.isDemoMode.set(false);
+    } else {
+      this.mcp.disconnect();
+    }
     this.tools.set([]);
     this.resources.set([]);
     this.prompts.set([]);
@@ -133,6 +347,14 @@ export class InspectorService {
   }
 
   ping(): void {
+    if (this.isDemoMode()) {
+      this.isPinging.set(true);
+      setTimeout(() => {
+        this.pingMs.set(Math.round(10 + Math.random() * 30));
+        this.isPinging.set(false);
+      }, 100 + Math.random() * 100);
+      return;
+    }
     if (this.isPinging()) return;
     this.isPinging.set(true);
     const start = Date.now();
@@ -154,10 +376,15 @@ export class InspectorService {
     this.lastError.set(null);
     this.lastDuration.set(null);
     this.lastWire.set(null);
-    this.updateUrlParams(this.serverUrl(), tool.name);
+    if (!this.isDemoMode()) this.updateUrlParams(this.serverUrl(), tool.name);
   }
 
   runTool(name: string, args: Record<string, unknown>): void {
+    if (this.isDemoMode()) {
+      this.runDemoTool(name, args);
+      return;
+    }
+
     const start = Date.now();
     this.isLoading.set(true);
     this.lastError.set(null);
@@ -195,6 +422,37 @@ export class InspectorService {
       },
       complete: () => this.isLoading.set(false),
     });
+  }
+
+  private runDemoTool(name: string, args: Record<string, unknown>): void {
+    const start = Date.now();
+    this.isLoading.set(true);
+    this.lastError.set(null);
+    this.previousResponse.set(this.lastResponse());
+    this.lastResponse.set(null);
+    this.lastWire.set(null);
+
+    const wireRequest = {
+      jsonrpc: '2.0', id: this.historyCounter + 1,
+      method: 'tools/call',
+      params: { name, arguments: args },
+    };
+
+    const delay = 20 + Math.random() * 60;
+    setTimeout(() => {
+      const duration = Date.now() - start;
+      const result = runDemoTool(name, args);
+      const wire: WireLog = {
+        request: wireRequest,
+        response: { jsonrpc: '2.0', id: wireRequest.id, result },
+      };
+      this.lastResponse.set(result);
+      this.lastDuration.set(duration);
+      this.lastTimestamp.set(new Date());
+      this.lastWire.set(wire);
+      this.addHistory(name, args, result, null, duration, wire);
+      this.isLoading.set(false);
+    }, delay);
   }
 
   replayHistoryEntry(entry: CallHistoryEntry): void {

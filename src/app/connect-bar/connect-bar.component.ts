@@ -2,10 +2,30 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { InspectorService } from '../inspector.service';
 
-const DEMO_SERVERS = [
-  { label: 'toolbelt', url: 'http://localhost:3001/mcp' },
-  { label: 'Spring Boot MCP', url: 'http://localhost:8080/mcp' },
-  { label: 'localhost:4000', url: 'http://localhost:4000/mcp' },
+interface ServerPreset {
+  label: string;
+  url: string;
+  desc: string;
+  badge?: string;
+}
+
+const SERVER_PRESETS: { group: string; servers: ServerPreset[] }[] = [
+  {
+    group: 'Local development',
+    servers: [
+      { label: 'toolbelt', url: 'http://localhost:3001/mcp', desc: '15+ general tools' },
+      { label: 'Spring Boot MCP', url: 'http://localhost:8080/mcp', desc: 'Java / Spring Boot' },
+      { label: 'localhost:4000', url: 'http://localhost:4000/mcp', desc: 'Custom local server' },
+      { label: 'localhost:8000', url: 'http://localhost:8000/mcp', desc: 'Python / FastMCP' },
+    ],
+  },
+  {
+    group: 'Public demo servers',
+    servers: [
+      { label: 'everything', url: 'https://everything.mcp.cloudflare.com/mcp', desc: 'Cloudflare demo — echoes, images, sampling', badge: 'live' },
+      { label: 'fetch', url: 'https://fetch.mcp.run/mcp', desc: 'Fetch URLs and extract content', badge: 'live' },
+    ],
+  },
 ];
 
 @Component({
@@ -42,13 +62,26 @@ const DEMO_SERVERS = [
                 }
                 <div class="dropdown-sep"></div>
               }
-              <div class="dropdown-section">Quick connect</div>
-              @for (s of demoServers; track s.url) {
-                <button class="dropdown-item" (click)="pickUrl(s.url)">
-                  <span>{{ s.label }}</span>
-                  <span class="dropdown-url mono">{{ s.url }}</span>
-                </button>
+              @for (group of presets; track group.group) {
+                <div class="dropdown-section">{{ group.group }}</div>
+                @for (s of group.servers; track s.url) {
+                  <button class="dropdown-item" (click)="pickUrl(s.url)">
+                    <span class="dropdown-label">
+                      {{ s.label }}
+                      @if (s.badge) {
+                        <span class="dropdown-badge">{{ s.badge }}</span>
+                      }
+                    </span>
+                    <span class="dropdown-url mono">{{ s.desc }}</span>
+                  </button>
+                }
+                <div class="dropdown-sep"></div>
               }
+              <div class="dropdown-footer">
+                <a href="https://glama.ai/mcp/servers" target="_blank" rel="noopener" class="dropdown-link">
+                  Browse 145k+ servers on Glama.ai ↗
+                </a>
+              </div>
             </div>
           }
         </div>
@@ -73,6 +106,13 @@ const DEMO_SERVERS = [
           @else { Connect }
         </button>
 
+        <!-- Try Demo -->
+        @if (!isConnected()) {
+          <button class="demo-btn" (click)="tryDemo()" title="Try built-in demo tools — no server needed">
+            Try Demo
+          </button>
+        }
+
         <!-- Ping indicator -->
         @if (isConnected()) {
           <button class="ping-btn btn-ghost" (click)="doPing()" [disabled]="isPinging()" title="Measure server latency">
@@ -84,7 +124,7 @@ const DEMO_SERVERS = [
         }
 
         <!-- Share button -->
-        @if (isConnected()) {
+        @if (isConnected() && !isDemoMode()) {
           <button class="btn-ghost share-btn" (click)="share()" [title]="shareLabel()">
             @if (sharedCopied()) { ✓ Copied } @else { 🔗 Share }
           </button>
@@ -96,9 +136,12 @@ const DEMO_SERVERS = [
           <span class="status-dot connected"></span>
           <span class="server-name mono">{{ serverInfo()!.name }}</span>
           <span class="server-version">v{{ serverInfo()!.version }}</span>
+          @if (isDemoMode()) {
+            <span class="demo-tag">demo</span>
+          }
         </div>
       }
-      @if (connectionError()) {
+      @if (connectionError() && !isDemoMode()) {
         <div class="conn-error">{{ connectionError() }}</div>
       }
     </div>
@@ -121,27 +164,45 @@ const DEMO_SERVERS = [
     }
     .url-arrow:hover { background: #333; color: var(--text); }
     .url-dropdown {
-      position: absolute; top: calc(100% + 4px); left: 0; right: 0;
+      position: absolute; top: calc(100% + 4px); left: 0;
       background: #2a2a2e; border: 1px solid var(--border); border-radius: var(--radius);
-      z-index: 100; box-shadow: 0 8px 24px rgba(0,0,0,0.4); overflow: hidden; min-width: 320px;
+      z-index: 100; box-shadow: 0 8px 24px rgba(0,0,0,0.4); overflow: hidden; min-width: 340px;
     }
     .dropdown-section {
       font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
       color: var(--text-muted); padding: 8px 12px 4px;
     }
-    .dropdown-sep { border-top: 1px solid var(--border); margin: 6px 0; }
+    .dropdown-sep { border-top: 1px solid var(--border); margin: 2px 0; }
     .dropdown-item {
       display: flex; align-items: center; justify-content: space-between;
       width: 100%; padding: 7px 12px; font-size: 12px; color: var(--text);
       background: transparent; text-align: left; gap: 8px; transition: background 0.1s;
     }
     .dropdown-item:hover { background: var(--bg-hover); }
+    .dropdown-label { display: flex; align-items: center; gap: 6px; }
+    .dropdown-badge {
+      font-size: 9px; padding: 1px 5px; border-radius: 8px;
+      background: rgba(74,222,128,0.15); color: var(--success);
+      font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
+    }
     .dropdown-url { color: var(--text-muted); font-size: 11px; }
+    .dropdown-footer { padding: 8px 12px; }
+    .dropdown-link {
+      font-size: 11px; color: var(--accent); text-decoration: none;
+    }
+    .dropdown-link:hover { text-decoration: underline; }
     .transport-select {
       padding: 5px 8px; height: 32px; font-size: 12px; cursor: pointer;
       background: #2a2a2e; border: 1px solid #4a4a55; color: #a0a0aa; border-radius: 4px;
     }
     .connect-btn { height: 32px; white-space: nowrap; min-width: 90px; }
+    .demo-btn {
+      height: 32px; padding: 0 12px; font-size: 12px; white-space: nowrap; cursor: pointer;
+      background: rgba(124,106,247,0.15); border: 1px solid rgba(124,106,247,0.4);
+      color: var(--accent); border-radius: var(--radius-sm); font-weight: 500;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .demo-btn:hover { background: rgba(124,106,247,0.25); border-color: var(--accent); }
     .share-btn { height: 32px; padding: 0 10px; font-size: 12px; white-space: nowrap; }
     .ping-btn {
       height: 32px; padding: 0 10px; font-size: 11px; white-space: nowrap;
@@ -162,6 +223,11 @@ const DEMO_SERVERS = [
     }
     .server-name { color: var(--text); }
     .server-version { color: var(--text-muted); font-size: 11px; }
+    .demo-tag {
+      font-size: 9px; padding: 1px 6px; border-radius: 8px;
+      background: rgba(124,106,247,0.15); color: var(--accent); border: 1px solid rgba(124,106,247,0.3);
+      font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
+    }
     .conn-error { color: var(--error); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
   `],
 })
@@ -172,12 +238,13 @@ export class ConnectBarComponent {
   readonly transport = signal<'streamable-http' | 'http-sse'>('streamable-http');
   readonly isConnected = this.inspector.isConnected;
   readonly isConnecting = this.inspector.isConnecting;
+  readonly isDemoMode = this.inspector.isDemoMode;
   readonly serverInfo = this.inspector.serverInfo;
   readonly connectionError = this.inspector.connectionError;
   readonly serverHistory = this.inspector.serverHistory;
   readonly showDropdown = signal(false);
   readonly sharedCopied = signal(false);
-  readonly demoServers = DEMO_SERVERS;
+  readonly presets = SERVER_PRESETS;
   readonly pingMs = this.inspector.pingMs;
   readonly isPinging = this.inspector.isPinging;
 
@@ -207,12 +274,15 @@ export class ConnectBarComponent {
     this.showDropdown.set(false);
   }
 
+  tryDemo(): void {
+    this.inspector.connectDemo();
+  }
+
   onConnect(): void {
     if (this.isConnected()) {
       this.inspector.disconnect();
     } else {
       this.inspector.connect(this.url(), this.transport());
-      // auto-ping after short delay to let connection settle
       setTimeout(() => {
         if (this.isConnected()) this.inspector.ping();
       }, 1500);

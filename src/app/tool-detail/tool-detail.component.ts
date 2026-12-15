@@ -16,7 +16,9 @@ import { ResponseViewerComponent } from '../response-viewer/response-viewer.comp
         <div class="empty-state">
           <div class="empty-icon">⬡</div>
           <p class="empty-title">No server connected</p>
-          <p class="empty-hint">Enter a server URL above and click Connect</p>
+          <p class="empty-hint">Enter a URL above and click Connect — or</p>
+          <button class="demo-cta" (click)="tryDemo()">Try Demo ↗</button>
+          <p class="empty-hint" style="margin-top:4px;font-size:11px;">6 built-in tools, no server needed</p>
         </div>
       } @else if (!tool()) {
         <div class="empty-state">
@@ -146,6 +148,12 @@ import { ResponseViewerComponent } from '../response-viewer/response-viewer.comp
     .empty-icon { font-size: 32px; color: var(--border); margin-bottom: 4px; }
     .empty-title { font-size: 15px; color: var(--text-muted); font-weight: 500; }
     .empty-hint { font-size: 13px; }
+    .demo-cta {
+      margin-top: 4px; padding: 8px 20px; font-size: 13px; font-weight: 500; cursor: pointer;
+      background: rgba(124,106,247,0.15); border: 1px solid rgba(124,106,247,0.4);
+      color: var(--accent); border-radius: var(--radius); transition: background 0.15s;
+    }
+    .demo-cta:hover { background: rgba(124,106,247,0.25); }
     .tool-pane { display: flex; flex-direction: column; gap: 16px; }
     .tool-header { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
     .tool-name { font-size: 16px; font-weight: 600; color: var(--text); }
@@ -253,6 +261,10 @@ export class ToolDetailComponent {
   readonly curlCopied = signal(false);
   readonly savingName = signal(false);
   readonly saveName = signal('');
+
+  tryDemo(): void {
+    this.inspector.connectDemo();
+  }
 
   readonly requiredProps = computed(() => this.tool()?.inputSchema.required ?? []);
   readonly optionalProps = computed(() => {
