@@ -88,6 +88,7 @@ export class InspectorService {
   readonly previousResponse = signal<McpToolResult | null>(null);
   readonly lastError = signal<string | null>(null);
   readonly lastDuration = signal<number | null>(null);
+  readonly lastTimestamp = signal<Date | null>(null);
   readonly lastWire = signal<WireLog | null>(null);
 
   readonly history = signal<CallHistoryEntry[]>([]);
@@ -158,6 +159,7 @@ export class InspectorService {
         const wire: WireLog = { request: wireRequest, response: wireResponse };
         this.lastResponse.set(result);
         this.lastDuration.set(duration);
+        this.lastTimestamp.set(new Date());
         this.lastWire.set(wire);
         this.addHistory(name, args, result, null, duration, wire);
       },
@@ -167,6 +169,7 @@ export class InspectorService {
         const wire: WireLog = { request: wireRequest, response: wireResponse };
         this.lastError.set(e.message);
         this.lastDuration.set(duration);
+        this.lastTimestamp.set(new Date());
         this.lastWire.set(wire);
         this.addHistory(name, args, null, e.message, duration, wire);
         this.isLoading.set(false);

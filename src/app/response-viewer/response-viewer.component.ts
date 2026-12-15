@@ -93,6 +93,12 @@ function computeDiff(oldLines: string[], newLines: string[]): DiffLine[] {
       <div class="response-header">
         <span class="response-label">Response</span>
         <div class="response-meta">
+          @if (formattedTimestamp()) {
+            <span class="ts-badge" title="Completed at">{{ formattedTimestamp() }}</span>
+          }
+          @if (responseSize()) {
+            <span class="size-badge">{{ responseSize() }}</span>
+          }
           @if (duration() !== null) {
             <span class="duration-badge" [class.error]="hasError()">{{ duration() }}ms</span>
           }
@@ -200,6 +206,14 @@ function computeDiff(oldLines: string[], newLines: string[]): DiffLine[] {
       background: rgba(74,222,128,0.1); color: var(--success);
     }
     .duration-badge.error { background: rgba(248,113,113,0.1); color: var(--error); }
+    .size-badge {
+      font-size: 11px; font-family: var(--mono); padding: 1px 7px; border-radius: 10px;
+      background: rgba(124,106,247,0.1); color: var(--accent);
+    }
+    .ts-badge {
+      font-size: 10px; font-family: var(--mono); color: var(--text-muted);
+      padding: 1px 5px;
+    }
     .btn-sm { padding: 2px 8px; font-size: 11px; }
     .btn-ghost.active { color: var(--accent); border-color: var(--accent); }
     .loading {
@@ -285,6 +299,7 @@ export class ResponseViewerComponent {
   readonly previousResult = this.inspector.previousResponse;
   readonly error = this.inspector.lastError;
   readonly duration = this.inspector.lastDuration;
+  readonly timestamp = this.inspector.lastTimestamp;
   readonly isLoading = this.inspector.isLoading;
   readonly wire = this.inspector.lastWire;
   readonly copied = signal(false);
@@ -294,6 +309,21 @@ export class ResponseViewerComponent {
   readonly hasError = computed(() => !!this.error());
 
   readonly hasDiff = computed(() => !!this.result() && !!this.previousResult());
+
+  readonly responseSize = computed(() => {
+    const r = this.result();
+    if (!r) return null;
+    const bytes = new TextEncoder().encode(JSON.stringify(r)).length;
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  });
+
+  readonly formattedTimestamp = computed(() => {
+    const ts = this.timestamp();
+    if (!ts) return null;
+    return ts.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  });
 
   readonly diffLines = computed((): DiffLine[] => {
     const prev = this.previousResult();
