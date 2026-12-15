@@ -64,6 +64,7 @@ function looksLikeMarkdown(text: string): boolean {
             <button class="btn-ghost btn-sm" (click)="copy()" title="Copy JSON">
               {{ copied() ? 'Copied!' : 'Copy' }}
             </button>
+            <button class="btn-ghost btn-sm" (click)="download()" title="Save as JSON file">↓ Save</button>
           }
         </div>
       </div>
@@ -286,6 +287,16 @@ export class ResponseViewerComponent {
       this.copied.set(true);
       setTimeout(() => this.copied.set(false), 1500);
     });
+  }
+
+  download(): void {
+    const tool = this.inspector.selectedTool();
+    const filename = `${tool?.name ?? 'response'}-${Date.now()}.json`;
+    const blob = new Blob([this.rawJson()], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename; a.click();
+    URL.revokeObjectURL(url);
   }
 
   highlightedWireReq(): SafeHtml {
