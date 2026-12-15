@@ -1,4 +1,4 @@
-import { Component, ViewChild, computed, inject } from '@angular/core';
+import { Component, ViewChild, computed, inject, signal } from '@angular/core';
 import { McpJsonSchema } from '@niklascoding/ngx-mcp';
 import { InspectorService } from '../inspector.service';
 import { JsonEditorComponent } from '../json-editor/json-editor.component';
@@ -83,13 +83,23 @@ import { ResponseViewerComponent } from '../response-viewer/response-viewer.comp
           <div class="call-section">
             <app-json-editor #editor (runRequested)="run()" />
 
-            <button
-              class="btn-primary run-btn"
-              (click)="run()"
-              [disabled]="!editor.isValid() || isLoading()"
-            >
-              @if (isLoading()) { Running… } @else { ▶ Run Tool }
-            </button>
+            <div class="run-row">
+              <button
+                class="btn-primary run-btn"
+                (click)="run()"
+                [disabled]="!editor.isValid() || isLoading()"
+              >
+                @if (isLoading()) { Running… } @else { ▶ Run Tool }
+              </button>
+
+              <button
+                class="btn-ghost curl-btn"
+                (click)="copyCurl()"
+                [title]="'Copy as cURL command'"
+              >
+                @if (curlCopied()) { ✓ Copied } @else { Copy cURL }
+              </button>
+            </div>
 
             <app-response-viewer #viewer />
           </div>
@@ -161,7 +171,9 @@ import { ResponseViewerComponent } from '../response-viewer/response-viewer.comp
       border: 1px solid rgba(124,106,247,0.2);
     }
     .call-section { display: flex; flex-direction: column; gap: 10px; }
-    .run-btn { align-self: flex-start; padding: 8px 20px; font-size: 13px; font-weight: 500; }
+    .run-row { display: flex; align-items: center; gap: 8px; }
+    .run-btn { padding: 8px 20px; font-size: 13px; font-weight: 500; }
+    .curl-btn { padding: 6px 12px; font-size: 12px; }
     .example-block {
       display: flex;
       align-items: flex-start;
@@ -211,6 +223,7 @@ export class ToolDetailComponent {
   readonly tool = this.inspector.selectedTool;
   readonly isConnected = this.inspector.isConnected;
   readonly isLoading = this.inspector.isLoading;
+  readonly curlCopied = signal(false);
 
   readonly requiredProps = computed(() => this.tool()?.inputSchema.required ?? []);
   readonly optionalProps = computed(() => {
@@ -272,5 +285,16 @@ export class ToolDetailComponent {
     if (!tool || !this.editorRef) return;
     const args = this.editorRef.getParsed() ?? {};
     this.inspector.runTool(tool.name, args);
+  }
+
+  copyCurl(): void {
+    const tool = this.tool();
+    if (!tool || !this.editorRef) return;
+    const args = this.editorRef.getParsed() ?? {};
+    const curl = this.inspector.generateCurl(tool.name, args);
+    navigator.clipboard.writeText(curl).then(() => {
+      this.curlCopied.set(true);
+      setTimeout(() => this.curlCopied.set(false), 2000);
+    });
   }
 }
