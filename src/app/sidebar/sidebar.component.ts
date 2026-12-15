@@ -1,0 +1,137 @@
+import { Component, inject } from '@angular/core';
+import { InspectorService } from '../inspector.service';
+import { McpTool, McpResource, McpPrompt } from '@niklascoding/ngx-mcp';
+
+@Component({
+  selector: 'app-sidebar',
+  standalone: true,
+  template: `
+    <aside class="sidebar">
+      <!-- Tools -->
+      <div class="section-label">
+        Tools
+        @if (tools().length) {
+          <span class="badge badge-count">{{ tools().length }}</span>
+        }
+      </div>
+      @if (tools().length) {
+        <ul class="item-list">
+          @for (tool of tools(); track tool.name) {
+            <li
+              class="item"
+              [class.active]="selectedTool()?.name === tool.name"
+              (click)="select(tool)"
+            >
+              <span class="item-dot" [class.active]="selectedTool()?.name === tool.name"></span>
+              <span class="item-name mono">{{ tool.name }}</span>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="empty">{{ isConnected() ? 'No tools' : 'Not connected' }}</p>
+      }
+
+      <!-- Resources -->
+      <div class="section-label">
+        Resources
+        @if (resources().length) {
+          <span class="badge badge-count">{{ resources().length }}</span>
+        }
+      </div>
+      @if (resources().length) {
+        <ul class="item-list">
+          @for (res of resources(); track res.uri) {
+            <li class="item">
+              <span class="item-dot"></span>
+              <span class="item-name mono">{{ res.name }}</span>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="empty">None</p>
+      }
+
+      <!-- Prompts -->
+      <div class="section-label">
+        Prompts
+        @if (prompts().length) {
+          <span class="badge badge-count">{{ prompts().length }}</span>
+        }
+      </div>
+      @if (prompts().length) {
+        <ul class="item-list">
+          @for (prompt of prompts(); track prompt.name) {
+            <li class="item">
+              <span class="item-dot"></span>
+              <span class="item-name mono">{{ prompt.name }}</span>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="empty">None</p>
+      }
+    </aside>
+  `,
+  styles: [`
+    .sidebar {
+      border-right: 1px solid var(--border);
+      overflow-y: auto;
+      background: var(--bg-panel);
+    }
+    .section-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-right: 12px;
+    }
+    .item-list {
+      list-style: none;
+      padding: 0 0 4px 0;
+    }
+    .item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      cursor: pointer;
+      border-radius: 0;
+      transition: background 0.1s;
+    }
+    .item:hover { background: var(--bg-hover); }
+    .item.active { background: var(--bg-active); }
+    .item-dot {
+      width: 5px; height: 5px;
+      border-radius: 50%;
+      background: var(--border);
+      flex-shrink: 0;
+      transition: background 0.15s;
+    }
+    .item-dot.active { background: var(--accent); }
+    .item.active .item-dot { background: var(--accent); }
+    .item-name {
+      color: var(--text);
+      font-size: 12px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .item.active .item-name { color: var(--accent); }
+    .empty {
+      padding: 4px 12px 10px;
+      color: var(--text-muted);
+      font-size: 12px;
+    }
+  `],
+})
+export class SidebarComponent {
+  private inspector = inject(InspectorService);
+  readonly tools = this.inspector.tools;
+  readonly resources = this.inspector.resources;
+  readonly prompts = this.inspector.prompts;
+  readonly selectedTool = this.inspector.selectedTool;
+  readonly isConnected = this.inspector.isConnected;
+
+  select(tool: McpTool): void {
+    this.inspector.selectTool(tool);
+  }
+}
