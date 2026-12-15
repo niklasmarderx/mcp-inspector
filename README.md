@@ -4,7 +4,7 @@
 
 🌐 **[Try it live →](https://niklasmarderx.github.io/mcp-inspector)**
 
-![MCP Inspector screenshot](docs/screenshot.png)
+![MCP Inspector demo](docs/demo.gif)
 
 ---
 
@@ -56,8 +56,9 @@ npm start
 
 ## Demo
 
-> A screen recording / GIF showing the full flow (connect → browse → run → inspect) would go here.  
-> To contribute one: record with QuickTime / OBS, convert to GIF with [gifski](https://gif.ski), and open a PR adding it as `docs/demo.gif`.
+![MCP Inspector demo](docs/demo.gif)
+
+*Connect → browse 13 tools → auto-skeleton → run → inspect response*
 
 ---
 
