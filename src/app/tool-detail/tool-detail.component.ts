@@ -8,6 +8,7 @@ import { ResponseViewerComponent } from '../response-viewer/response-viewer.comp
   selector: 'app-tool-detail',
   standalone: true,
   imports: [JsonEditorComponent, ResponseViewerComponent],
+  host: { style: 'display: flex; flex-direction: column; overflow-y: auto;' },
   template: `
     <section class="detail">
       @if (!isConnected()) {
@@ -122,7 +123,6 @@ import { ResponseViewerComponent } from '../response-viewer/response-viewer.comp
 })
 export class ToolDetailComponent {
   @ViewChild('editor') editorRef!: JsonEditorComponent;
-  @ViewChild('viewer') viewerRef!: ResponseViewerComponent;
 
   private inspector = inject(InspectorService);
   readonly tool = this.inspector.selectedTool;
@@ -150,20 +150,8 @@ export class ToolDetailComponent {
       const tool = this.tool();
       if (tool && this.editorRef) {
         this.editorRef.setSchema(tool.inputSchema as McpJsonSchema);
-        this.viewerRef?.result.set(null);
-        this.viewerRef?.error.set(null);
-        this.viewerRef?.duration.set(null);
       }
-    });
-
-    effect(() => {
-      if (this.viewerRef) {
-        this.viewerRef.isLoading.set(this.inspector.isLoading());
-        this.viewerRef.result.set(this.inspector.lastResponse());
-        this.viewerRef.error.set(this.inspector.lastError());
-        this.viewerRef.duration.set(this.inspector.lastDuration());
-      }
-    });
+    }, { allowSignalWrites: true });
   }
 
   isRequired(key: string): boolean {

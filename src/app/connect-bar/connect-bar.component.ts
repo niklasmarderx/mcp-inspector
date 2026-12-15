@@ -6,6 +6,7 @@ import { InspectorService } from '../inspector.service';
   selector: 'app-connect-bar',
   standalone: true,
   imports: [FormsModule],
+  host: { style: 'display: flex; flex: 1; min-width: 0;' },
   template: `
     <div class="connect-bar">
       <div class="url-row">
@@ -14,7 +15,7 @@ import { InspectorService } from '../inspector.service';
           type="text"
           [ngModel]="url()"
           (ngModelChange)="url.set($event)"
-          placeholder="http://localhost:3001"
+          placeholder="http://localhost:3001/mcp"
           (keydown.enter)="onConnect()"
           [disabled]="isConnecting()"
         />
@@ -70,13 +71,21 @@ import { InspectorService } from '../inspector.service';
       font-family: var(--mono);
       font-size: 12px;
       min-width: 220px;
+      background: #2a2a2e;
+      border: 1px solid #4a4a55;
+      color: #e2e2e8;
+      border-radius: 4px;
     }
+    .url-input:focus { border-color: #7c6af7; outline: none; }
     .transport-select {
       padding: 5px 8px;
       height: 32px;
-      color: var(--text-muted);
       font-size: 12px;
       cursor: pointer;
+      background: #2a2a2e;
+      border: 1px solid #4a4a55;
+      color: #a0a0aa;
+      border-radius: 4px;
     }
     .connect-btn {
       height: 32px;
@@ -106,7 +115,7 @@ import { InspectorService } from '../inspector.service';
 export class ConnectBarComponent {
   private inspector = inject(InspectorService);
 
-  readonly url = signal('http://localhost:3001');
+  readonly url = signal('http://localhost:3001/mcp');
   readonly transport = signal<'streamable-http' | 'http-sse'>('streamable-http');
   readonly isConnected = this.inspector.isConnected;
   readonly isConnecting = this.inspector.isConnecting;

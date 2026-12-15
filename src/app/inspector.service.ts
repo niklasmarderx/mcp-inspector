@@ -29,7 +29,7 @@ export class InspectorService {
   readonly isConnected = computed(() => this.mcp.connectionState() === 'connected');
   readonly isConnecting = computed(() => this.mcp.connectionState() === 'connecting');
 
-  readonly serverUrl = signal('http://localhost:3001');
+  readonly serverUrl = signal('http://localhost:3001/mcp');
   readonly transport = signal<'streamable-http' | 'http-sse'>('streamable-http');
   readonly serverInfo = signal<McpServerInfo | null>(null);
 

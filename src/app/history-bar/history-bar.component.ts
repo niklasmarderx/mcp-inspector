@@ -4,6 +4,7 @@ import { CallHistoryEntry, InspectorService } from '../inspector.service';
 @Component({
   selector: 'app-history-bar',
   standalone: true,
+  host: { style: 'display: flex; align-items: center; overflow: hidden;' },
   template: `
     <div class="history-bar">
       <span class="history-label">History</span>

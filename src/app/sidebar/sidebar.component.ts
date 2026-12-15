@@ -5,6 +5,7 @@ import { McpTool, McpResource, McpPrompt } from '@niklascoding/ngx-mcp';
 @Component({
   selector: 'app-sidebar',
   standalone: true,
+  host: { style: 'display: flex; flex-direction: column; overflow-y: auto;' },
   template: `
     <aside class="sidebar">
       <!-- Tools -->

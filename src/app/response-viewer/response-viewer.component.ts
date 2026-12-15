@@ -1,5 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { McpToolResult } from '@niklascoding/ngx-mcp';
+import { InspectorService } from '../inspector.service';
 
 @Component({
   selector: 'app-response-viewer',
@@ -103,10 +104,12 @@ import { McpToolResult } from '@niklascoding/ngx-mcp';
   `],
 })
 export class ResponseViewerComponent {
-  readonly result = signal<McpToolResult | null>(null);
-  readonly error = signal<string | null>(null);
-  readonly duration = signal<number | null>(null);
-  readonly isLoading = signal(false);
+  private inspector = inject(InspectorService);
+
+  readonly result = this.inspector.lastResponse;
+  readonly error = this.inspector.lastError;
+  readonly duration = this.inspector.lastDuration;
+  readonly isLoading = this.inspector.isLoading;
   readonly copied = signal(false);
 
   readonly hasError = computed(() => !!this.error());
