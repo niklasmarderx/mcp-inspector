@@ -3,7 +3,6 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { JsonPipe } from '@angular/common';
 import { McpToolResult } from '@niklascoding/ngx-mcp';
 import { InspectorService } from '../inspector.service';
-
 function escapeHtml(s: string): string {
   return s
     .replace(/&/g, '&amp;')
@@ -85,6 +84,26 @@ function syntaxHighlight(json: string): string {
       } @else {
         <div class="response-empty">Run a tool to see the response</div>
       }
+
+      <!-- Wire log -->
+      @if (wire()) {
+        <details class="wire-details">
+          <summary class="wire-summary">
+            <span class="wire-label">JSON-RPC Wire Log</span>
+            <span class="wire-hint">request / response</span>
+          </summary>
+          <div class="wire-panels">
+            <div class="wire-panel">
+              <div class="wire-panel-header">Request</div>
+              <pre class="mono wire-pre" [innerHTML]="highlightedWireReq()"></pre>
+            </div>
+            <div class="wire-panel">
+              <div class="wire-panel-header">Response</div>
+              <pre class="mono wire-pre" [innerHTML]="highlightedWireRes()"></pre>
+            </div>
+          </div>
+        </details>
+      }
     </div>
   `,
   styles: [`
@@ -135,6 +154,20 @@ function syntaxHighlight(json: string): string {
     :host ::ng-deep .jn { color: #f8b878; }
     :host ::ng-deep .jb { color: #7ec8e3; }
     :host ::ng-deep .jnull { color: #f87171; }
+    .wire-details {
+      border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-panel);
+    }
+    .wire-summary {
+      display: flex; align-items: center; gap: 8px; padding: 7px 12px;
+      cursor: pointer; list-style: none; user-select: none;
+    }
+    .wire-summary::-webkit-details-marker { display: none; }
+    .wire-label { font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; }
+    .wire-hint { font-size: 11px; color: var(--border); }
+    .wire-panels { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; border-top: 1px solid var(--border); }
+    .wire-panel { overflow: auto; padding: 8px 10px; max-height: 260px; }
+    .wire-panel-header { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); margin-bottom: 6px; }
+    .wire-pre { font-size: 11px; line-height: 1.55; color: var(--text-muted); margin: 0; white-space: pre-wrap; word-break: break-word; }
   `],
 })
 export class ResponseViewerComponent {
@@ -145,6 +178,7 @@ export class ResponseViewerComponent {
   readonly error = this.inspector.lastError;
   readonly duration = this.inspector.lastDuration;
   readonly isLoading = this.inspector.isLoading;
+  readonly wire = this.inspector.lastWire;
   readonly copied = signal(false);
 
   readonly hasError = computed(() => !!this.error());
@@ -198,5 +232,21 @@ export class ResponseViewerComponent {
       this.copied.set(true);
       setTimeout(() => this.copied.set(false), 1500);
     });
+  }
+
+  highlightedWireReq(): SafeHtml {
+    const w = this.wire();
+    if (!w) return '';
+    return this.sanitizer.bypassSecurityTrustHtml(
+      syntaxHighlight(JSON.stringify(w.request, null, 2)),
+    );
+  }
+
+  highlightedWireRes(): SafeHtml {
+    const w = this.wire();
+    if (!w) return '';
+    return this.sanitizer.bypassSecurityTrustHtml(
+      syntaxHighlight(JSON.stringify(w.response, null, 2)),
+    );
   }
 }
