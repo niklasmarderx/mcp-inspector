@@ -1,4 +1,5 @@
 import { Component, computed, inject, signal, effect } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { ConnectBarComponent } from './connect-bar/connect-bar.component';
 import { SidebarComponent } from './sidebar/sidebar.component';
 import { ToolDetailComponent } from './tool-detail/tool-detail.component';
@@ -10,15 +11,16 @@ const SHORTCUTS = [
   { key: 'j / ↓', desc: 'Next tool in sidebar' },
   { key: 'k / ↑', desc: 'Previous tool in sidebar' },
   { key: '/', desc: 'Focus tool search' },
+  { key: 'Cmd+K', desc: 'Open command palette' },
   { key: 'Cmd+Enter', desc: 'Run selected tool' },
-  { key: 'Escape', desc: 'Close this overlay' },
+  { key: 'Escape', desc: 'Close overlay' },
   { key: '?', desc: 'Show / hide shortcuts' },
 ];
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [ConnectBarComponent, SidebarComponent, ToolDetailComponent, HistoryBarComponent, EnvPanelComponent],
+  imports: [ConnectBarComponent, SidebarComponent, ToolDetailComponent, HistoryBarComponent, EnvPanelComponent, FormsModule],
   template: `
     <div class="layout" [class.has-env]="showEnv()">
       <header class="topbar">
@@ -72,6 +74,55 @@ const SHORTCUTS = [
         </div>
       </div>
     }
+
+    <!-- Command palette -->
+    @if (showPalette()) {
+      <div class="overlay-backdrop" (click)="closePalette()">
+        <div class="palette-panel" (click)="$event.stopPropagation()">
+          <div class="palette-search-row">
+            <span class="palette-icon">⌘</span>
+            <input
+              #paletteInput
+              class="palette-input"
+              type="text"
+              placeholder="Search tools…"
+              [ngModel]="paletteQuery()"
+              (ngModelChange)="onQueryChange($event)"
+              (keydown)="onPaletteKey($event)"
+              autocomplete="off"
+            />
+            @if (paletteQuery()) {
+              <button class="palette-clear btn-ghost" (click)="paletteQuery.set('')">✕</button>
+            }
+          </div>
+          <div class="palette-results">
+            @if (paletteTools().length === 0) {
+              <div class="palette-empty">No tools match "{{ paletteQuery() }}"</div>
+            }
+            @for (tool of paletteTools(); track tool.name; let i = $index) {
+              <button
+                class="palette-item"
+                [class.active]="i === paletteIndex()"
+                (click)="selectPaletteTool(tool)"
+                (mouseenter)="paletteIndex.set(i)"
+              >
+                <span class="palette-tool-name mono">{{ tool.name }}</span>
+                @if (tool.description) {
+                  <span class="palette-tool-desc">{{ tool.description }}</span>
+                }
+              </button>
+            }
+          </div>
+          @if (paletteTools().length > 0) {
+            <div class="palette-footer">
+              <span>↑↓ navigate</span>
+              <span>↵ select</span>
+              <span>Esc close</span>
+            </div>
+          }
+        </div>
+      </div>
+    }
   `,
   styles: [`
     .layout {
@@ -96,13 +147,15 @@ const SHORTCUTS = [
     .theme-toggle, .shortcuts-btn { flex-shrink: 0; height: 30px; padding: 0 10px; font-size: 14px; }
     .main { display: grid; grid-template-columns: 260px 1fr; overflow: hidden; }
 
-    /* Shortcuts overlay */
+    /* Overlays */
     .overlay-backdrop {
       position: fixed; inset: 0; background: rgba(0,0,0,0.6);
       display: flex; align-items: center; justify-content: center; z-index: 1000;
       animation: fadeIn 0.1s ease;
     }
     @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+    /* Shortcuts */
     .shortcuts-panel {
       background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--radius);
       padding: 20px; min-width: 320px; box-shadow: 0 20px 60px rgba(0,0,0,0.5);
@@ -123,15 +176,62 @@ const SHORTCUTS = [
       font-size: 11px; color: var(--accent); white-space: nowrap;
     }
     .shortcut-desc { font-size: 13px; color: var(--text-muted); padding-left: 16px; }
+
+    /* Command Palette */
+    .palette-panel {
+      background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--radius);
+      width: min(560px, 90vw); box-shadow: 0 24px 72px rgba(0,0,0,0.6);
+      animation: slideUp 0.15s ease; overflow: hidden;
+    }
+    .palette-search-row {
+      display: flex; align-items: center; gap: 10px; padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .palette-icon { font-size: 16px; color: var(--accent); flex-shrink: 0; }
+    .palette-input {
+      flex: 1; background: transparent; border: none; outline: none;
+      font-size: 15px; color: var(--text); font-family: var(--mono);
+    }
+    .palette-input::placeholder { color: var(--text-muted); }
+    .palette-clear { padding: 2px 6px; font-size: 12px; }
+    .palette-results { max-height: 380px; overflow-y: auto; }
+    .palette-item {
+      display: flex; flex-direction: column; gap: 2px;
+      width: 100%; padding: 10px 16px; text-align: left; cursor: pointer;
+      background: transparent; border: none; border-bottom: 1px solid rgba(255,255,255,0.03);
+      transition: background 0.1s;
+    }
+    .palette-item:last-child { border-bottom: none; }
+    .palette-item:hover, .palette-item.active { background: rgba(124,106,247,0.1); }
+    .palette-tool-name { font-size: 13px; font-weight: 500; color: var(--text); }
+    .palette-tool-desc { font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .palette-empty { padding: 24px 16px; font-size: 13px; color: var(--text-muted); text-align: center; }
+    .palette-footer {
+      display: flex; gap: 16px; padding: 8px 16px;
+      border-top: 1px solid var(--border); font-size: 11px; color: var(--text-muted);
+    }
   `],
 })
 export class AppComponent {
   private inspector = inject(InspectorService);
   readonly showEnv = signal(false);
   readonly showShortcuts = signal(false);
+  readonly showPalette = signal(false);
+  readonly paletteQuery = signal('');
+  readonly paletteIndex = signal(0);
   readonly envCount = computed(() => this.inspector.envVars().length);
   readonly isDark = signal(true);
   readonly shortcuts = SHORTCUTS;
+
+  readonly paletteTools = computed(() => {
+    const q = this.paletteQuery().toLowerCase();
+    const tools = this.inspector.tools();
+    if (!q) return tools;
+    return tools.filter((t) =>
+      t.name.toLowerCase().includes(q) ||
+      (t.description ?? '').toLowerCase().includes(q),
+    );
+  });
 
   constructor() {
     const saved = localStorage.getItem('mcp-inspector:theme');
@@ -159,22 +259,70 @@ export class AppComponent {
     try { localStorage.setItem('mcp-inspector:theme', next ? 'dark' : 'light'); } catch {}
   }
 
+  closePalette(): void {
+    this.showPalette.set(false);
+    this.paletteQuery.set('');
+    this.paletteIndex.set(0);
+  }
+
+  onQueryChange(q: string): void {
+    this.paletteQuery.set(q);
+    this.paletteIndex.set(0);
+  }
+
+  selectPaletteTool(tool: any): void {
+    this.inspector.selectTool(tool);
+    this.closePalette();
+  }
+
+  onPaletteKey(e: KeyboardEvent): void {
+    const tools = this.paletteTools();
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      this.paletteIndex.update((i) => Math.min(tools.length - 1, i + 1));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      this.paletteIndex.update((i) => Math.max(0, i - 1));
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const t = tools[this.paletteIndex()];
+      if (t) this.selectPaletteTool(t);
+    } else if (e.key === 'Escape') {
+      this.closePalette();
+    }
+  }
+
   private handleKey(e: KeyboardEvent): void {
     const target = e.target as HTMLElement;
     const isInput = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT';
 
+    // Cmd+K — open palette (works everywhere)
+    if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+      e.preventDefault();
+      if (this.showPalette()) {
+        this.closePalette();
+      } else {
+        this.showPalette.set(true);
+        this.paletteQuery.set('');
+        this.paletteIndex.set(0);
+        setTimeout(() => (document.querySelector('.palette-input') as HTMLInputElement | null)?.focus(), 50);
+      }
+      return;
+    }
+
     if (e.key === 'Escape') {
+      if (this.showPalette()) { this.closePalette(); return; }
       this.showShortcuts.set(false);
       return;
     }
-    if (e.key === '?' && !isInput) {
+    if (e.key === '?' && !isInput && !this.showPalette()) {
       e.preventDefault();
-      this.showShortcuts.update(v => !v);
+      this.showShortcuts.update((v) => !v);
       return;
     }
-    if (isInput) return;
+    if (isInput || this.showPalette()) return;
 
-    if (e.key === '/' ) {
+    if (e.key === '/') {
       e.preventDefault();
       (document.querySelector('.search-input') as HTMLElement | null)?.focus();
       return;
@@ -193,7 +341,7 @@ export class AppComponent {
     const tools = this.inspector.tools();
     if (!tools.length) return;
     const current = this.inspector.selectedTool();
-    const idx = current ? tools.findIndex(t => t.name === current.name) : -1;
+    const idx = current ? tools.findIndex((t) => t.name === current.name) : -1;
     const next = Math.max(0, Math.min(tools.length - 1, idx + dir));
     this.inspector.selectTool(tools[next]);
   }
