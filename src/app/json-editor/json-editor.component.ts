@@ -88,7 +88,10 @@ export class JsonEditorComponent {
   readonly schema = signal<McpJsonSchema | null>(null);
 
   readonly isValid = computed(() => {
-    try { JSON.parse(this.value()); return true; } catch { return false; }
+    try {
+      JSON.parse(this.inspector.resolveEnvVars(this.value()));
+      return true;
+    } catch { return false; }
   });
 
   readonly parseError = computed(() => {
@@ -124,7 +127,10 @@ export class JsonEditorComponent {
   });
 
   getParsed(): Record<string, unknown> | null {
-    try { return JSON.parse(this.value()); } catch { return null; }
+    try {
+      const resolved = this.inspector.resolveEnvVars(this.value());
+      return JSON.parse(resolved);
+    } catch { return null; }
   }
 
   setValue(json: string): void {
