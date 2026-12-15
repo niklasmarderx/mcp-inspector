@@ -22,9 +22,15 @@ import { McpTool, McpResource, McpPrompt } from '@niklascoding/ngx-mcp';
               class="item"
               [class.active]="selectedTool()?.name === tool.name"
               (click)="select(tool)"
+              [title]="tool.description || tool.name"
             >
               <span class="item-dot" [class.active]="selectedTool()?.name === tool.name"></span>
-              <span class="item-name mono">{{ tool.name }}</span>
+              <div class="item-content">
+                <span class="item-name mono">{{ tool.name }}</span>
+                @if (tool.description) {
+                  <span class="item-desc">{{ tool.description }}</span>
+                }
+              </div>
             </li>
           }
         </ul>
@@ -91,13 +97,20 @@ import { McpTool, McpResource, McpPrompt } from '@niklascoding/ngx-mcp';
     }
     .item {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       gap: 8px;
-      padding: 6px 12px;
+      padding: 7px 12px;
       cursor: pointer;
       border-radius: 0;
       transition: background 0.1s;
     }
+    .item-content {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      overflow: hidden;
+    }
+    .item-dot { margin-top: 5px; }
     .item:hover { background: var(--bg-hover); }
     .item.active { background: var(--bg-active); }
     .item-dot {
@@ -115,6 +128,14 @@ import { McpTool, McpResource, McpPrompt } from '@niklascoding/ngx-mcp';
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+    .item-desc {
+      font-size: 11px;
+      color: var(--text-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      line-height: 1.3;
     }
     .item.active .item-name { color: var(--accent); }
     .empty {

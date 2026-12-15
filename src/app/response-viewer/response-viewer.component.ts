@@ -1,10 +1,12 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { JsonPipe } from '@angular/common';
 import { McpToolResult } from '@niklascoding/ngx-mcp';
 import { InspectorService } from '../inspector.service';
 
 @Component({
   selector: 'app-response-viewer',
   standalone: true,
+  imports: [JsonPipe],
   template: `
     <div class="response-wrap">
       <div class="response-header">
@@ -13,7 +15,7 @@ import { InspectorService } from '../inspector.service';
           @if (duration() !== null) {
             <span class="duration-badge" [class.error]="hasError()">{{ duration() }}ms</span>
           }
-          @if (result()) {
+          @if (result() && !hasError()) {
             <button class="btn-ghost btn-sm" (click)="copy()" title="Copy JSON">
               {{ copied() ? 'Copied!' : 'Copy' }}
             </button>
@@ -28,14 +30,23 @@ import { InspectorService } from '../inspector.service';
         </div>
       } @else if (error()) {
         <div class="response-box error-box">
-          <span class="error-label">Error</span>
-          <pre class="mono response-pre">{{ error() }}</pre>
+          <div class="error-header">
+            <span class="error-tag">Error</span>
+            @if (parsedError(); as pe) {
+              @if (pe.code) { <span class="error-code">{{ pe.code }}</span> }
+            }
+          </div>
+          <pre class="mono response-pre error-msg">{{ friendlyError() }}</pre>
         </div>
       } @else if (result()) {
         <div class="response-box">
           @for (content of result()!.content; track $index) {
             @if (content.type === 'text') {
               <pre class="mono response-pre">{{ tryFormat(content.text) }}</pre>
+            } @else if (content.type === 'image') {
+              <img [src]="'data:' + content.mimeType + ';base64,' + content.data" class="response-image" alt="result" />
+            } @else {
+              <pre class="mono response-pre">{{ content | json }}</pre>
             }
           }
           <details class="raw-details">
@@ -85,10 +96,27 @@ import { InspectorService } from '../inspector.service';
       border-radius: var(--radius);
       padding: 12px;
       overflow: auto;
-      max-height: 320px;
+      max-height: 400px;
     }
-    .error-box { border-color: rgba(248,113,113,0.3); background: rgba(248,113,113,0.05); }
-    .error-label { display: block; font-size: 11px; color: var(--error); margin-bottom: 6px; font-weight: 600; }
+    .error-box { border-color: rgba(248,113,113,0.3); background: rgba(248,113,113,0.04); }
+    .error-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .error-tag {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--error);
+      background: rgba(248,113,113,0.1);
+      padding: 1px 7px;
+      border-radius: 10px;
+      border: 1px solid rgba(248,113,113,0.2);
+    }
+    .error-code {
+      font-size: 11px;
+      font-family: var(--mono);
+      color: var(--text-muted);
+    }
+    .error-msg { color: var(--error); white-space: pre-wrap; }
     .response-pre {
       white-space: pre-wrap;
       word-break: break-word;
@@ -97,6 +125,7 @@ import { InspectorService } from '../inspector.service';
       color: var(--text);
       margin: 0;
     }
+    .response-image { max-width: 100%; border-radius: var(--radius-sm); }
     .raw-details { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 8px; }
     .raw-details summary { font-size: 11px; color: var(--text-muted); cursor: pointer; }
     .raw { color: var(--text-muted); margin-top: 6px; }
@@ -113,9 +142,35 @@ export class ResponseViewerComponent {
   readonly copied = signal(false);
 
   readonly hasError = computed(() => !!this.error());
+
   readonly rawJson = computed(() =>
     this.result() ? JSON.stringify(this.result(), null, 2) : '',
   );
+
+  readonly parsedError = computed(() => {
+    const e = this.error();
+    if (!e) return null;
+    // Parse "MCP error -32602: Input validation error: ..." format
+    const match = e.match(/MCP error (-?\d+):\s*(.+)/);
+    if (match) return { code: match[1], message: match[2] };
+    return { code: null, message: e };
+  });
+
+  readonly friendlyError = computed(() => {
+    const pe = this.parsedError();
+    if (!pe) return '';
+    let msg = pe.message;
+    // Strip "[ngx-mcp] " prefix
+    msg = msg.replace(/^\[ngx-mcp\]\s*/, '');
+    // Try to extract field-level error
+    const fieldMatch = msg.match(/at\s+(\w+)$/);
+    if (fieldMatch) {
+      const field = fieldMatch[1];
+      const beforeAt = msg.slice(0, msg.lastIndexOf(' at ')).trim();
+      return `Field "${field}": ${beforeAt}`;
+    }
+    return msg;
+  });
 
   copy(): void {
     navigator.clipboard.writeText(this.rawJson()).then(() => {
@@ -125,7 +180,11 @@ export class ResponseViewerComponent {
   }
 
   tryFormat(text: string): string {
-    try { return JSON.stringify(JSON.parse(text), null, 2); }
-    catch { return text; }
+    try {
+      const parsed = JSON.parse(text);
+      return JSON.stringify(parsed, null, 2);
+    } catch {
+      return text;
+    }
   }
 }
