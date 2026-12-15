@@ -73,6 +73,16 @@ const DEMO_SERVERS = [
           @else { Connect }
         </button>
 
+        <!-- Ping indicator -->
+        @if (isConnected()) {
+          <button class="ping-btn btn-ghost" (click)="doPing()" [disabled]="isPinging()" title="Measure server latency">
+            <span class="ping-dot" [class]="pingClass()"></span>
+            @if (isPinging()) { … }
+            @else if (pingMs() !== null) { {{ pingMs() }}ms }
+            @else { Ping }
+          </button>
+        }
+
         <!-- Share button -->
         @if (isConnected()) {
           <button class="btn-ghost share-btn" (click)="share()" [title]="shareLabel()">
@@ -133,6 +143,19 @@ const DEMO_SERVERS = [
     }
     .connect-btn { height: 32px; white-space: nowrap; min-width: 90px; }
     .share-btn { height: 32px; padding: 0 10px; font-size: 12px; white-space: nowrap; }
+    .ping-btn {
+      height: 32px; padding: 0 10px; font-size: 11px; white-space: nowrap;
+      display: flex; align-items: center; gap: 5px; font-family: var(--mono);
+    }
+    .ping-dot {
+      width: 7px; height: 7px; border-radius: 50%; background: var(--text-muted);
+      flex-shrink: 0; transition: background 0.3s;
+    }
+    .ping-dot.good { background: var(--success); box-shadow: 0 0 5px rgba(74,222,128,0.5); }
+    .ping-dot.ok { background: #f8b878; box-shadow: 0 0 5px rgba(248,184,120,0.4); }
+    .ping-dot.slow { background: var(--error); box-shadow: 0 0 5px rgba(248,113,113,0.4); }
+    .ping-dot.pinging { animation: pulse 0.8s ease-in-out infinite; }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
     .server-info {
       display: flex; align-items: center; gap: 6px; white-space: nowrap;
       padding: 0 8px; border-left: 1px solid var(--border);
@@ -155,6 +178,17 @@ export class ConnectBarComponent {
   readonly showDropdown = signal(false);
   readonly sharedCopied = signal(false);
   readonly demoServers = DEMO_SERVERS;
+  readonly pingMs = this.inspector.pingMs;
+  readonly isPinging = this.inspector.isPinging;
+
+  readonly pingClass = computed(() => {
+    const ms = this.pingMs();
+    if (this.isPinging()) return 'pinging';
+    if (ms === null) return '';
+    if (ms < 100) return 'good';
+    if (ms < 300) return 'ok';
+    return 'slow';
+  });
 
   readonly shareLabel = computed(() => {
     const tool = this.inspector.selectedTool();
@@ -178,7 +212,15 @@ export class ConnectBarComponent {
       this.inspector.disconnect();
     } else {
       this.inspector.connect(this.url(), this.transport());
+      // auto-ping after short delay to let connection settle
+      setTimeout(() => {
+        if (this.isConnected()) this.inspector.ping();
+      }, 1500);
     }
+  }
+
+  doPing(): void {
+    this.inspector.ping();
   }
 
   share(): void {

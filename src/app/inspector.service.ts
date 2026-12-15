@@ -95,6 +95,8 @@ export class InspectorService {
   readonly serverHistory = signal<string[]>(readServerHistory());
   readonly envVars = signal<EnvVar[]>(readEnvVars());
   readonly collections = signal<SavedCollection[]>(readCollections());
+  readonly pingMs = signal<number | null>(null);
+  readonly isPinging = signal(false);
 
   connect(url: string, transport: 'streamable-http' | 'http-sse'): void {
     this.serverUrl.set(url);
@@ -126,7 +128,24 @@ export class InspectorService {
     this.prompts.set([]);
     this.selectedTool.set(null);
     this.serverInfo.set(null);
+    this.pingMs.set(null);
     this.updateUrlParams('', '');
+  }
+
+  ping(): void {
+    if (this.isPinging()) return;
+    this.isPinging.set(true);
+    const start = Date.now();
+    this.mcp.listTools().subscribe({
+      next: () => {
+        this.pingMs.set(Date.now() - start);
+        this.isPinging.set(false);
+      },
+      error: () => {
+        this.pingMs.set(null);
+        this.isPinging.set(false);
+      },
+    });
   }
 
   selectTool(tool: McpTool): void {
