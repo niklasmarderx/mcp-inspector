@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, effect } from '@angular/core';
 import { ConnectBarComponent } from './connect-bar/connect-bar.component';
 import { SidebarComponent } from './sidebar/sidebar.component';
 import { ToolDetailComponent } from './tool-detail/tool-detail.component';
@@ -25,6 +25,13 @@ import { InspectorService } from './inspector.service';
           @if (envCount() > 0) {
             <span class="env-badge">{{ envCount() }}</span>
           }
+        </button>
+        <button
+          class="btn-ghost theme-toggle"
+          (click)="toggleTheme()"
+          [title]="isDark() ? 'Switch to light theme' : 'Switch to dark theme'"
+        >
+          {{ isDark() ? '☀' : '🌙' }}
         </button>
       </header>
 
@@ -67,6 +74,7 @@ import { InspectorService } from './inspector.service';
       background: var(--accent); color: #fff; font-size: 10px; font-weight: 700;
       padding: 1px 5px; border-radius: 8px; min-width: 16px; text-align: center;
     }
+    .theme-toggle { flex-shrink: 0; height: 30px; padding: 0 10px; font-size: 14px; }
     .main {
       display: grid; grid-template-columns: 260px 1fr; overflow: hidden;
     }
@@ -76,4 +84,19 @@ export class AppComponent {
   private inspector = inject(InspectorService);
   readonly showEnv = signal(false);
   readonly envCount = computed(() => this.inspector.envVars().length);
+  readonly isDark = signal(true);
+
+  constructor() {
+    const saved = localStorage.getItem('mcp-inspector:theme');
+    if (saved === 'light') { this.isDark.set(false); document.documentElement.setAttribute('data-theme', 'light'); }
+    effect(() => {
+      document.documentElement.setAttribute('data-theme', this.isDark() ? 'dark' : 'light');
+    });
+  }
+
+  toggleTheme(): void {
+    const next = !this.isDark();
+    this.isDark.set(next);
+    try { localStorage.setItem('mcp-inspector:theme', next ? 'dark' : 'light'); } catch {}
+  }
 }
