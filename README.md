@@ -1,140 +1,195 @@
-# ⬡ MCP Inspector
+# MCP Inspector
 
-**The Postman for MCP servers.** Browse, call, and debug any [Model Context Protocol](https://modelcontextprotocol.io) server — directly in your browser, no installation required.
+**The Postman for MCP Servers.** Browse tools, run them live, inspect responses — no install required.
 
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-niklasmarderx.github.io-7c6af7?style=flat-square)](https://niklasmarderx.github.io/mcp-inspector/)
-[![GitHub Stars](https://img.shields.io/github/stars/niklasmarderx/mcp-inspector?style=flat-square&color=7c6af7)](https://github.com/niklasmarderx/mcp-inspector/stargazers)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
-[![Built with Angular](https://img.shields.io/badge/Angular-17+-dd0031?style=flat-square&logo=angular)](https://angular.dev)
+[![Angular](https://img.shields.io/badge/Angular-17-red?logo=angular)](https://angular.io)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![GitHub Pages](https://img.shields.io/badge/Deploy-GitHub%20Pages-222?logo=github)](https://niklasmarderx.github.io/mcp-inspector/)
+[![ngx-mcp](https://img.shields.io/npm/v/@niklascoding/ngx-mcp?label=ngx-mcp&color=7c6af7)](https://www.npmjs.com/package/@niklascoding/ngx-mcp)
 
----
-
-## Try it now
-
-**[→ niklasmarderx.github.io/mcp-inspector](https://niklasmarderx.github.io/mcp-inspector/)**
-
-No installation. No backend. Click **Try Demo** to explore 6 built-in tools without a running server.
+> ⭐ If this saves you time debugging MCP servers, a star helps others find it.
 
 ---
 
-## What is this?
+<!-- GIF 1: Demo flow — connect → browse tools → run → see response (8-12 seconds) -->
+<!-- Replace this placeholder once you record the GIF with LICEcap, Kap, or Peek -->
+<!--
+  What to show:
+  1. Click "Try Demo" on the empty state
+  2. Sidebar fills with 6 tools
+  3. Click "get_weather", type a city in the form
+  4. Click "▶ Run Tool" — response appears with latency badge
+  5. Click another tool, run it
+-->
+![Demo: connect to a server and run your first tool](https://raw.githubusercontent.com/niklasmarderx/mcp-inspector/main/assets/demo-connect-and-run.gif)
 
-There are **145,000+ MCP servers** on [Glama.ai](https://glama.ai/mcp/servers) — but no good GUI to test them.  
-MCP Inspector fixes that: connect to any MCP server, browse its tools, fill in arguments, run calls, and inspect responses — just like Postman, but for MCP.
+---
 
-```
-┌──────────────────────────────────────────────────────────────────┐
-│  ⬡ MCP Inspector   [ http://localhost:3001/mcp  ▾ ] [Connect]   │
-│                     Demo Server v1.0  ● 24ms              [⌘K]  │
-├─────────────────────────┬────────────────────────────────────────┤
-│  TOOLS (6)              │  get_weather                           │
-│  ─────────────────────  │  Get current weather for any city      │
-│  > echo                 │                                        │
-│    get_weather  ●       │  ┌────────────────────────────────┐   │
-│    generate_uuid        │  │ city        [Berlin          ] │   │
-│    base64               │  │ units       [celsius  ▾      ] │   │
-│    search_repos         │  └────────────────────────────────┘   │
-│    calculate            │  [Form] [JSON]        [▶ Run Tool]     │
-│                         │  ──────────────────────────────────── │
-│  RESOURCES (0)          │  Response  10:42:17  1.1 KB  31ms      │
-│  PROMPTS (0)            │  { "city": "Berlin",                   │
-│                         │    "temperature": "18°C",              │
-│                         │    "condition": "partly cloudy" … }    │
-├─────────────────────────┴────────────────────────────────────────┤
-│  History: get_weather (31ms)  ·  echo (22ms)  ·  generate_uuid  │
-└──────────────────────────────────────────────────────────────────┘
-```
+## What it does
+
+There are **34,000+ MCP servers** on [glama.ai](https://glama.ai/mcp/servers) alone — and until now, debugging them meant staring at curl output. MCP Inspector gives you a full GUI: connect to any server, browse every tool with its schema, fill in arguments with an auto-generated form or raw JSON, run it and see the formatted response in milliseconds.
+
+It runs entirely in your browser — no backend, no install, no config. Bookmark it and you're done.
 
 ---
 
 ## Features
 
-### Developer Experience
-- **Try Demo** — 6 built-in tools work without any server (echo, weather, UUID, base64, search, calculate)
-- **Form + JSON input** — auto-generated form from the tool schema, or write raw JSON — your choice
-- **Command Palette** — `Cmd+K` fuzzy-searches all tools instantly
-- **Schema viewer** — required/optional fields, types, enum values displayed inline
-- **Example loader** — auto-generates example JSON from the input schema
+### Connect & Inspect
 
-### Inspection & Debugging
-- **JSON-RPC Wire Log** — see the exact request/response bytes for every call
-- **Response diff** — compare the previous and current response with colored `+`/`-` diff
-- **Response metadata** — size badge (B/KB/MB), exact timestamp, duration
-- **Copy as cURL** — instantly get a cURL command for any tool call
-- **Markdown rendering** — LLM-style tool responses rendered as rich text
+- **One-click connect** to any MCP server via streamable-HTTP or SSE transport
+- **Auto-discovery** — tools, resources and prompts are loaded on connect
+- **Server presets** — common local dev servers (`:3001`, `:8080/mcp`) and curated public demos, one click away
+- **Shareable URLs** — `?url=...&tool=...` deep links let you share exact tool setups
+- **Ping indicator** — live latency dot in the toolbar (green < 100ms, yellow < 300ms, red ≥ 300ms)
 
-### Productivity
-- **Collections** — save frequently-used tool calls with custom names
-- **Environment variables** — `{{TOKEN}}` placeholders replaced before every call
-- **Server history** — recent URLs persist across sessions with one-click reconnect
-- **Ping indicator** — colored latency dot (green/orange/red) shows server health
-- **Share links** — copy a URL that pre-connects to a server and selects a tool
-- **Keyboard shortcuts** — `j/k` to navigate, `/` to search, `?` for help
+### Browse & Search
 
-### Visual Polish
-- **Tool grouping** — `github_repos`, `github_issues` auto-collapse into a "github" group
-- **Dark + light theme** — toggle with one click, persists across sessions
-- **Tab title** — updates to the selected tool name for quick context switching
-- **Syntax highlighting** — JSON responses with colored keys, strings, numbers
+- **Tool sidebar** with fuzzy filter
+- **Auto-grouping** — tools with a common prefix (`github_repos`, `github_issues`) collapse into a named group
+- **Pinned favorites** — star any tool to pin it to the top of the sidebar across sessions
+- **Keyboard navigation** — `j`/`k` to move, `/` to search, `Cmd+K` command palette
+
+### Call Tools
+
+- **Smart form** — required/optional fields rendered from the JSON Schema automatically (text, number, boolean, enum select, textarea)
+- **JSON editor** with format button and live validation
+- **Form/JSON toggle** — switch between form and raw JSON mid-call
+- **Environment variables** — define `{{MY_VAR}}` once, use it in every call
+- **Copy as cURL** — one-click reproduction of any call outside the inspector
+- **Save to collections** — bookmark calls by name and replay them from the sidebar
+
+<!-- GIF 2: Wire log + response diff — raw JSON-RPC messages and a visual line diff (8-12 seconds) -->
+<!-- Replace this placeholder once you record the GIF with LICEcap, Kap, or Peek -->
+<!--
+  What to show (different scene from GIF 1 above):
+  1. With a tool already selected, click "▶ Run Tool"
+  2. Click the "Wire" tab — show the raw JSON-RPC request and response
+  3. Run the tool again with different args
+  4. Click "Diff" — colored + and - lines showing what changed between the two responses
+  5. Optionally show the response size badge and latency
+-->
+![Advanced: wire log inspector and response diff](https://raw.githubusercontent.com/niklasmarderx/mcp-inspector/main/assets/demo-wire-and-diff.gif)
+
+### Inspect Responses
+
+- **Pretty JSON** with syntax highlighting and copy button
+- **Response diff** — colored line-by-line diff between current and previous response
+- **Wire log** — raw JSON-RPC request / response viewer for protocol-level debugging
+- **Markdown rendering** — responses that look like Markdown are rendered automatically
+- **Download** — save any response as a `.json` file
+- **Latency + timestamp** badge on every response
+- **Response size** badge (B / KB / MB)
+
+### Advanced
+
+- **Batch runner** — run a tool N times in sequence, get avg/min/max latency stats and a sparkline chart
+- **Collections import/export** — download all saved calls as JSON, import them on another machine or share with teammates
+- **Schema export** — export all tool schemas as OpenAI function-calling JSON, Anthropic tools JSON, raw MCP, or Markdown docs (`Cmd+E`)
+- **Command palette** (`Cmd+K`) — fuzzy-search all tools, select with keyboard
+- **Call history** — last 20 calls with one-click replay
+- **Dark/light theme** — persisted to localStorage
+- **PWA installable** — add to home screen on desktop or mobile, works offline for the UI
 
 ---
 
-## Quick Start
+## Quick start
 
-**Connect to your server:**
-1. Open [mcp-inspector](https://niklasmarderx.github.io/mcp-inspector/)
-2. Enter your server URL (e.g. `http://localhost:3001/mcp`)
-3. Click **Connect** → tools appear in the sidebar
+No install. Open in your browser:
 
-**Or try the demo first:**  
-Click **Try Demo** — no server needed.
+**[niklasmarderx.github.io/mcp-inspector](https://niklasmarderx.github.io/mcp-inspector/)**
 
-**Local development:**
+Or try the **Demo Mode** (no server needed) — click "Try Demo ↗" on the landing screen.
+
+### Connect your server
+
+1. Enter your server URL, e.g. `http://localhost:3001/mcp`
+2. Choose transport: **streamable-HTTP** (default) or **SSE**
+3. Click **Connect** — tools appear in the sidebar
+
+Supported transports match the [MCP specification](https://spec.modelcontextprotocol.io/specification/basic/transports/).
+
+---
+
+## Run locally
+
 ```bash
-git clone https://github.com/niklasmarderx/mcp-inspector.git
+git clone https://github.com/niklasmarderx/mcp-inspector
 cd mcp-inspector
 npm install
-ng serve
-# → http://localhost:4200
+ng serve --port 4201
+# → http://localhost:4201
+```
+
+**Build:**
+
+```bash
+ng build
+```
+
+**Deploy to GitHub Pages:**
+
+```bash
+npm run deploy
 ```
 
 ---
 
-## Keyboard Shortcuts
+## VS alternatives
+
+| | MCP Inspector | Claude Desktop | mcp-cli | curl |
+|---|---|---|---|---|
+| GUI | ✅ | ✅ | ❌ | ❌ |
+| Browser-based, no install | ✅ | ❌ | ❌ | ✅ |
+| Connect to any server | ✅ | config only | ✅ | ✅ |
+| Auto-generated form UI | ✅ | ❌ | ❌ | ❌ |
+| Response diff | ✅ | ❌ | ❌ | ❌ |
+| Wire log (raw JSON-RPC) | ✅ | ❌ | partial | ✅ |
+| Schema export | ✅ | ❌ | ❌ | ❌ |
+| Batch runner | ✅ | ❌ | ❌ | partial |
+| Shareable URLs | ✅ | ❌ | ❌ | ❌ |
+
+---
+
+## Tech stack
+
+- **[Angular 17](https://angular.io)** — standalone components, Signals, `@for` / `@if` control flow
+- **[@niklascoding/ngx-mcp](https://www.npmjs.com/package/@niklascoding/ngx-mcp)** — MCP client library for Angular (this is its showcase project)
+- **[@modelcontextprotocol/sdk](https://github.com/modelcontextprotocol/typescript-sdk)** — official MCP TypeScript SDK
+- Zero third-party UI frameworks — custom CSS with CSS variables
+
+---
+
+## Keyboard shortcuts
 
 | Key | Action |
 |-----|--------|
-| `Cmd+K` | Open command palette |
 | `j` / `↓` | Next tool |
 | `k` / `↑` | Previous tool |
 | `/` | Focus search |
-| `Cmd+Enter` | Run tool |
+| `Cmd+K` | Command palette |
+| `Cmd+E` | Export schemas |
+| `Cmd+Enter` | Run current tool |
 | `?` | Show shortcuts |
 | `Esc` | Close overlay |
 
 ---
 
-## Compatible With
+## Contributing
 
-Any MCP server using **Streamable HTTP** or **HTTP-SSE** transport:
+Pull requests are welcome. For large changes, open an issue first to discuss.
 
-- [toolbelt](https://github.com/niklasmarderx/toolbelt) — 15+ general tools
-- [Spring Boot MCP](https://docs.spring.io/spring-ai/reference/api/mcp/mcp-server-boot-starter-docs.html) — `http://localhost:8080/mcp`
-- [FastMCP (Python)](https://github.com/jlowin/fastmcp) — `http://localhost:8000/mcp`
-- [Cloudflare Workers MCP](https://developers.cloudflare.com/workers-ai/mcp/) — remote servers
-- [145k+ servers on Glama.ai](https://glama.ai/mcp/servers)
-
----
-
-## Tech Stack
-
-- **Angular 17+** — standalone components, Signals, `@for` control flow
-- **[@niklascoding/ngx-mcp](https://www.npmjs.com/package/@niklascoding/ngx-mcp)** — MCP client library
-- **Zero UI dependencies** — pure CSS, no component library
-- **GitHub Pages** — deployed automatically via `angular-cli-ghpages`
+```bash
+# Build check
+ng build --configuration production
+```
 
 ---
 
 ## License
 
-MIT © [niklasmarderx](https://github.com/niklasmarderx)
+MIT © [Niklas Marderx](https://github.com/niklasmarderx)
+
+---
+
+*Built as a showcase for [@niklascoding/ngx-mcp](https://www.npmjs.com/package/@niklascoding/ngx-mcp) — an Angular library for building MCP clients.*
