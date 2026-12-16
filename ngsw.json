@@ -1,0 +1,56 @@
+{
+  "configVersion": 1,
+  "timestamp": 1797391344150,
+  "index": "/mcp-inspector/index.html",
+  "assetGroups": [
+    {
+      "name": "app",
+      "installMode": "prefetch",
+      "updateMode": "prefetch",
+      "cacheQueryOptions": {
+        "ignoreVary": true
+      },
+      "urls": [
+        "/mcp-inspector/assets/icons/icon-192.png",
+        "/mcp-inspector/assets/icons/icon-512.png",
+        "/mcp-inspector/favicon.ico",
+        "/mcp-inspector/index.html",
+        "/mcp-inspector/main-DPUV742H.js",
+        "/mcp-inspector/manifest.webmanifest",
+        "/mcp-inspector/polyfills-FFHMD2TL.js",
+        "/mcp-inspector/styles-IPGTURT3.css"
+      ],
+      "patterns": []
+    }
+  ],
+  "dataGroups": [],
+  "hashTable": {
+    "/mcp-inspector/assets/icons/icon-192.png": "012037e539ddfa3afbeed0879ef062a99d4e5490",
+    "/mcp-inspector/assets/icons/icon-512.png": "1ce3b5e9dea8027fc4f2da96ef1e083e46981aa3",
+    "/mcp-inspector/favicon.ico": "9c39f434fe1261f68c5e3eefdf734630d99c5670",
+    "/mcp-inspector/index.html": "861fefc79ec438348541f70ca1e2f00222aa01f6",
+    "/mcp-inspector/main-DPUV742H.js": "c3049676184864dac1089ebfd113c23228af9fc7",
+    "/mcp-inspector/manifest.webmanifest": "c6b76a5eabd6917f0c3e402f1eea66462ab2b82b",
+    "/mcp-inspector/polyfills-FFHMD2TL.js": "f49b49a155bc7d192db62a4c15d0a612b460a667",
+    "/mcp-inspector/styles-IPGTURT3.css": "fcfc05d6f1ce4c48d01a9f4e8a1d7e3d0278135c"
+  },
+  "navigationUrls": [
+    {
+      "positive": true,
+      "regex": "^\\/.*$"
+    },
+    {
+      "positive": false,
+      "regex": "^\\/(?:.+\\/)?[^/]*\\.[^/]*$"
+    },
+    {
+      "positive": false,
+      "regex": "^\\/(?:.+\\/)?[^/]*__[^/]*$"
+    },
+    {
+      "positive": false,
+      "regex": "^\\/(?:.+\\/)?[^/]*__[^/]*\\/.*$"
+    }
+  ],
+  "navigationRequestStrategy": "performance"
+}
