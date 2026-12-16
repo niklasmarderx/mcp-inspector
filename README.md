@@ -21,7 +21,7 @@
   4. Click "▶ Run Tool" — response appears with latency badge
   5. Click another tool, run it
 -->
-![Demo: connect to a server and run your first tool](https://raw.githubusercontent.com/niklasmarderx/mcp-inspector/main/assets/demo-connect-and-run.gif)
+![Demo: connect to a server and run your first tool](https://raw.githubusercontent.com/niklasmarderx/mcp-inspector/main/src/assets/demo-connect-and-run.gif)
 
 ---
 
@@ -69,7 +69,7 @@ It runs entirely in your browser — no backend, no install, no config. Bookmark
   4. Click "Diff" — colored + and - lines showing what changed between the two responses
   5. Optionally show the response size badge and latency
 -->
-![Advanced: wire log inspector and response diff](https://raw.githubusercontent.com/niklasmarderx/mcp-inspector/main/assets/demo-wire-and-diff.gif)
+![Advanced: wire log inspector and response diff](https://raw.githubusercontent.com/niklasmarderx/mcp-inspector/main/src/assets/demo-wire-and-diff.gif)
 
 ### Inspect Responses
 
