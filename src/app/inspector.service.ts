@@ -42,6 +42,7 @@ export interface SavedCollection {
 const HISTORY_KEY = 'mcp-inspector:server-history';
 const ENV_KEY = 'mcp-inspector:env-vars';
 const COLL_KEY = 'mcp-inspector:collections';
+const FAV_KEY = 'mcp-inspector:favorites';
 const MAX_SERVER_HISTORY = 10;
 
 function readServerHistory(): string[] {
@@ -57,6 +58,21 @@ function readEnvVars(): EnvVar[] {
 function readCollections(): SavedCollection[] {
   try { return JSON.parse(localStorage.getItem(COLL_KEY) ?? '[]'); }
   catch { return []; }
+}
+
+function readFavorites(): string[] {
+  try { return JSON.parse(localStorage.getItem(FAV_KEY) ?? '[]'); }
+  catch { return []; }
+}
+
+export interface BatchResult {
+  total: number;
+  success: number;
+  errors: number;
+  avgMs: number;
+  minMs: number;
+  maxMs: number;
+  durations: number[];
 }
 
 // ─── Demo Mode ───────────────────────────────────────────────
@@ -290,8 +306,13 @@ export class InspectorService {
   readonly serverHistory = signal<string[]>(readServerHistory());
   readonly envVars = signal<EnvVar[]>(readEnvVars());
   readonly collections = signal<SavedCollection[]>(readCollections());
+  readonly favorites = signal<string[]>(readFavorites());
   readonly pingMs = signal<number | null>(null);
   readonly isPinging = signal(false);
+  readonly isBatchRunning = signal(false);
+  readonly batchProgress = signal(0);
+  readonly batchTotal = signal(0);
+  readonly batchResult = signal<BatchResult | null>(null);
 
   connectDemo(): void {
     this.tools.set(DEMO_TOOLS);
@@ -511,6 +532,58 @@ export class InspectorService {
   loadCollection(entry: SavedCollection): void {
     const tool = this.tools().find((t) => t.name === entry.toolName);
     if (tool) this.selectTool(tool);
+  }
+
+  importCollections(collections: SavedCollection[]): void {
+    this.collections.set(collections);
+    try { localStorage.setItem(COLL_KEY, JSON.stringify(collections)); } catch {}
+  }
+
+  toggleFavorite(name: string): void {
+    const list = this.favorites().includes(name)
+      ? this.favorites().filter((n) => n !== name)
+      : [...this.favorites(), name];
+    this.favorites.set(list);
+    try { localStorage.setItem(FAV_KEY, JSON.stringify(list)); } catch {}
+  }
+
+  runToolBatch(name: string, args: Record<string, unknown>, n: number): void {
+    this.isBatchRunning.set(true);
+    this.batchProgress.set(0);
+    this.batchTotal.set(n);
+    this.batchResult.set(null);
+    const durations: number[] = [];
+    let success = 0, errors = 0;
+
+    const runNext = (i: number): void => {
+      if (i >= n) {
+        const avg = Math.round(durations.reduce((a, b) => a + b, 0) / durations.length);
+        this.batchResult.set({
+          total: n, success, errors, durations,
+          avgMs: avg,
+          minMs: Math.min(...durations),
+          maxMs: Math.max(...durations),
+        });
+        this.isBatchRunning.set(false);
+        return;
+      }
+      const start = Date.now();
+      if (this.isDemoMode()) {
+        const delay = 20 + Math.random() * 60;
+        setTimeout(() => {
+          try { runDemoTool(name, args); success++; } catch { errors++; }
+          durations.push(Date.now() - start);
+          this.batchProgress.set(i + 1);
+          runNext(i + 1);
+        }, delay);
+        return;
+      }
+      this.mcp.callTool(name, args).subscribe({
+        next: () => { success++; durations.push(Date.now() - start); this.batchProgress.set(i + 1); runNext(i + 1); },
+        error: () => { errors++; durations.push(Date.now() - start); this.batchProgress.set(i + 1); runNext(i + 1); },
+      });
+    };
+    runNext(0);
   }
 
   private loadAll(): void {
