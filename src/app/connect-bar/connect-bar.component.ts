@@ -1,4 +1,4 @@
-import { Component, OnDestroy, computed, inject, signal, effect } from '@angular/core';
+import { Component, OnDestroy, computed, inject, signal, effect, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { InspectorService } from '../inspector.service';
 
@@ -268,10 +268,11 @@ export class ConnectBarComponent implements OnDestroy {
       setTimeout(() => this.onConnect(), 100);
     }
     document.addEventListener('click', this.clickHandler);
-    // Keep URL input in sync with inspector (e.g. after connectDemo())
+    // Keep URL input in sync with inspector (e.g. after connectDemo()).
+    // Read this.url() with untracked so user keystrokes don't re-trigger the effect.
     effect(() => {
       const url = this.inspector.serverUrl();
-      if (url !== this.url()) this.url.set(url);
+      if (url !== untracked(() => this.url())) this.url.set(url);
     }, { allowSignalWrites: true });
   }
 

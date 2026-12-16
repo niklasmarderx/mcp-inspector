@@ -91,7 +91,7 @@ function buildGroups(tools: McpTool[]): ToolGroup[] {
         <div class="pin-sep"></div>
       }
 
-      @if (filteredTools().length) {
+      @if (mainTools().length) {
         <!-- Grouped view -->
         @if (!searchQuery() && showGroups()) {
           @for (group of toolGroups(); track group.prefix) {
@@ -265,16 +265,14 @@ export class SidebarComponent {
     return this.tools().filter((t) => !favs.includes(t.name));
   });
 
+  private readonly baseGroups = computed(() => buildGroups(this.mainTools()));
+
   readonly toolGroups = computed(() => {
-    const groups = buildGroups(this.mainTools());
     const collapsed = this.collapsedGroups();
-    return groups.map((g) => ({ ...g, collapsed: collapsed.has(g.prefix) }));
+    return this.baseGroups().map((g) => ({ ...g, collapsed: collapsed.has(g.prefix) }));
   });
 
-  readonly showGroups = computed(() => {
-    const groups = buildGroups(this.mainTools());
-    return groups.some((g) => g.label !== '');
-  });
+  readonly showGroups = computed(() => this.baseGroups().some((g) => g.label !== ''));
 
   isFav(name: string): boolean {
     return this.inspector.favorites().includes(name);

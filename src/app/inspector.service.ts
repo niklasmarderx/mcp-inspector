@@ -178,6 +178,90 @@ const FAKE_REPO_NAMES = [
   ['microsoft/markitdown', 3700, 'Python', 'Convert files to Markdown for use with LLMs'],
 ];
 
+// Safe math expression evaluator — avoids Function()/eval
+const MATH_FNS: Record<string, (x: number) => number> = {
+  sqrt: Math.sqrt, abs: Math.abs, floor: Math.floor,
+  ceil: Math.ceil, round: Math.round, log: Math.log, sin: Math.sin, cos: Math.cos,
+};
+
+function safeCalc(input: string): number {
+  const tokens: string[] = [];
+  let i = 0;
+  while (i < input.length) {
+    const ch = input[i];
+    if (/\s/.test(ch)) { i++; continue; }
+    if (/[+\-*/()^,]/.test(ch)) { tokens.push(ch); i++; continue; }
+    if (/[0-9.]/.test(ch)) {
+      let n = '';
+      while (i < input.length && /[0-9.]/.test(input[i])) n += input[i++];
+      tokens.push(n);
+      continue;
+    }
+    if (/[a-zA-Z]/.test(ch)) {
+      let w = '';
+      while (i < input.length && /[a-zA-Z_]/.test(input[i])) w += input[i++];
+      tokens.push(w.toLowerCase());
+      continue;
+    }
+    throw new Error(`unexpected character: ${ch}`);
+  }
+
+  let pos = 0;
+  const peek = () => tokens[pos] ?? '';
+  const consume = () => tokens[pos++] ?? '';
+
+  function parsePrimary(): number {
+    const t = consume();
+    if (t === '(') {
+      const v = parseAdd();
+      if (consume() !== ')') throw new Error('expected )');
+      return v;
+    }
+    if (t === '-') return -parsePrimary();
+    if (t === 'pi') return Math.PI;
+    if (t === 'e') return Math.E;
+    if (MATH_FNS[t]) {
+      if (consume() !== '(') throw new Error(`expected ( after ${t}`);
+      const arg = parseAdd();
+      if (consume() !== ')') throw new Error(`expected ) after ${t} arg`);
+      return MATH_FNS[t](arg);
+    }
+    if (t === 'pow') {
+      if (consume() !== '(') throw new Error('expected ( after pow');
+      const base = parseAdd();
+      if (consume() !== ',') throw new Error('expected , in pow');
+      const exp = parseAdd();
+      if (consume() !== ')') throw new Error('expected ) after pow args');
+      return Math.pow(base, exp);
+    }
+    const n = Number(t);
+    if (isNaN(n)) throw new Error(`unexpected token: ${t}`);
+    return n;
+  }
+
+  function parseMul(): number {
+    let v = parsePrimary();
+    while (peek() === '*' || peek() === '/') {
+      const op = consume();
+      v = op === '*' ? v * parsePrimary() : v / parsePrimary();
+    }
+    return v;
+  }
+
+  function parseAdd(): number {
+    let v = parseMul();
+    while (peek() === '+' || peek() === '-') {
+      const op = consume();
+      v = op === '+' ? v + parseMul() : v - parseMul();
+    }
+    return v;
+  }
+
+  const result = parseAdd();
+  if (pos < tokens.length) throw new Error(`unexpected: ${tokens[pos]}`);
+  return result;
+}
+
 function runDemoTool(name: string, args: Record<string, unknown>): McpToolResult {
   switch (name) {
     case 'echo': {
@@ -252,21 +336,10 @@ function runDemoTool(name: string, args: Record<string, unknown>): McpToolResult
     }
     case 'calculate': {
       const expr = String(args['expression'] ?? '');
-      const safe = expr.replace(/sqrt/g, 'Math.sqrt')
-        .replace(/pow/g, 'Math.pow')
-        .replace(/abs/g, 'Math.abs')
-        .replace(/floor/g, 'Math.floor')
-        .replace(/ceil/g, 'Math.ceil')
-        .replace(/round/g, 'Math.round')
-        .replace(/pi/gi, 'Math.PI')
-        .replace(/e(?![a-zA-Z])/g, 'Math.E');
-      if (/[^0-9+\-*/(). ,MathsqrtpowabsflorceilroundPI\s]/.test(safe)) {
-        return { content: [{ type: 'text', text: `Error: expression contains unsupported characters` }] };
-      }
       try {
-        const result = Function(`"use strict"; return (${safe})`)();
+        const result = safeCalc(expr);
         return { content: [{ type: 'text', text: `${expr} = ${result}` }] };
-      } catch {
+      } catch (err: unknown) {
         return { content: [{ type: 'text', text: `Error: could not evaluate "${expr}"` }] };
       }
     }
@@ -356,7 +429,7 @@ export class InspectorService {
         this.updateUrlParams(url, '');
         this.loadAll();
       },
-      error: () => {},
+      error: (e: Error) => this.lastError.set(e?.message ?? 'Connection failed'),
     });
   }
 

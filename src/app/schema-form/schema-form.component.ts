@@ -40,7 +40,7 @@ function defaultValue(field: SchemaField): unknown {
   if (field.default !== undefined) return field.default;
   if (field.enum) return field.enum[0];
   if (field.type === 'boolean') return false;
-  if (field.type === 'number' || field.type === 'integer') return 0;
+  if (field.type === 'number' || field.type === 'integer') return field.required ? 0 : null;
   if (field.type === 'array') return '';
   return '';
 }
