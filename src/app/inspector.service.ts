@@ -1,13 +1,21 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, Signal, computed, inject, signal } from '@angular/core';
 import {
   McpClientService,
-  McpConnectionState,
   McpTool,
   McpResource,
   McpPrompt,
   McpToolResult,
   McpServerInfo,
 } from '@niklascoding/ngx-mcp';
+import { Observable } from 'rxjs';
+
+// ngx-mcp added these APIs after the last published type declarations —
+// extend the service type locally until the package updates its .d.ts
+type McpClientServiceExtended = McpClientService & {
+  connectionState: Signal<'disconnected' | 'connecting' | 'connected' | 'error'>;
+  connectionError: Signal<string | null>;
+  connectTo(url: string, transport?: 'streamable-http' | 'http-sse'): Observable<void>;
+};
 
 export interface CallHistoryEntry {
   id: number;
@@ -271,7 +279,7 @@ function runDemoTool(name: string, args: Record<string, unknown>): McpToolResult
 
 @Injectable({ providedIn: 'root' })
 export class InspectorService {
-  private mcp = inject(McpClientService);
+  private mcp = inject(McpClientService) as McpClientServiceExtended;
   private historyCounter = 0;
 
   private readonly _params = new URLSearchParams(window.location.search);
