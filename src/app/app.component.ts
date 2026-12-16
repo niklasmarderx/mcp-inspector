@@ -5,6 +5,7 @@ import { SidebarComponent } from './sidebar/sidebar.component';
 import { ToolDetailComponent } from './tool-detail/tool-detail.component';
 import { HistoryBarComponent } from './history-bar/history-bar.component';
 import { EnvPanelComponent } from './env-panel/env-panel.component';
+import { ExportModalComponent } from './export-modal/export-modal.component';
 import { InspectorService } from './inspector.service';
 
 const SHORTCUTS = [
@@ -12,6 +13,7 @@ const SHORTCUTS = [
   { key: 'k / ↑', desc: 'Previous tool in sidebar' },
   { key: '/', desc: 'Focus tool search' },
   { key: 'Cmd+K', desc: 'Open command palette' },
+  { key: 'Cmd+E', desc: 'Export tool schemas' },
   { key: 'Cmd+Enter', desc: 'Run selected tool' },
   { key: 'Escape', desc: 'Close overlay' },
   { key: '?', desc: 'Show / hide shortcuts' },
@@ -20,7 +22,7 @@ const SHORTCUTS = [
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [ConnectBarComponent, SidebarComponent, ToolDetailComponent, HistoryBarComponent, EnvPanelComponent, FormsModule],
+  imports: [ConnectBarComponent, SidebarComponent, ToolDetailComponent, HistoryBarComponent, EnvPanelComponent, FormsModule, ExportModalComponent],
   template: `
     <div class="layout" [class.has-env]="showEnv()">
       <header class="topbar">
@@ -37,6 +39,11 @@ const SHORTCUTS = [
             <span class="env-badge">{{ envCount() }}</span>
           }
         </button>
+        @if (toolCount() > 0) {
+          <button class="btn-ghost export-btn" (click)="showExport.set(true)" title="Export tool schemas (Cmd+E)">
+            ↑ Export
+          </button>
+        }
         <button class="btn-ghost theme-toggle" (click)="toggleTheme()"
           [title]="isDark() ? 'Switch to light theme' : 'Switch to dark theme'">
           {{ isDark() ? '☀' : '🌙' }}
@@ -54,6 +61,11 @@ const SHORTCUTS = [
       </div>
       <app-history-bar />
     </div>
+
+    <!-- Export Modal -->
+    @if (showExport()) {
+      <app-export-modal (close)="showExport.set(false)" />
+    }
 
     <!-- Shortcuts overlay -->
     @if (showShortcuts()) {
@@ -145,6 +157,7 @@ const SHORTCUTS = [
       padding: 1px 5px; border-radius: 8px; min-width: 16px; text-align: center;
     }
     .theme-toggle, .shortcuts-btn { flex-shrink: 0; height: 30px; padding: 0 10px; font-size: 14px; }
+    .export-btn { flex-shrink: 0; height: 30px; padding: 0 10px; font-size: 12px; }
     .main { display: grid; grid-template-columns: 260px 1fr; overflow: hidden; }
 
     /* Overlays */
@@ -217,9 +230,11 @@ export class AppComponent {
   readonly showEnv = signal(false);
   readonly showShortcuts = signal(false);
   readonly showPalette = signal(false);
+  readonly showExport = signal(false);
   readonly paletteQuery = signal('');
   readonly paletteIndex = signal(0);
   readonly envCount = computed(() => this.inspector.envVars().length);
+  readonly toolCount = computed(() => this.inspector.tools().length);
   readonly isDark = signal(true);
   readonly shortcuts = SHORTCUTS;
 
@@ -310,8 +325,18 @@ export class AppComponent {
       return;
     }
 
+    // Cmd+E — open export
+    if ((e.metaKey || e.ctrlKey) && e.key === 'e') {
+      if (this.toolCount() > 0) {
+        e.preventDefault();
+        this.showExport.update((v) => !v);
+      }
+      return;
+    }
+
     if (e.key === 'Escape') {
       if (this.showPalette()) { this.closePalette(); return; }
+      if (this.showExport()) { this.showExport.set(false); return; }
       this.showShortcuts.set(false);
       return;
     }
