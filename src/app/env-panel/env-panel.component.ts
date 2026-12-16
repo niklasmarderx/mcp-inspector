@@ -18,7 +18,7 @@ import { InspectorService, EnvVar } from '../inspector.service';
         <p class="env-empty">No variables defined. Click <strong>+ Add</strong> to create one.</p>
       } @else {
         <div class="env-rows">
-          @for (v of vars(); track v; let i = $index) {
+          @for (v of vars(); track i; let i = $index) {
             <div class="env-row">
               <input
                 class="env-key mono"

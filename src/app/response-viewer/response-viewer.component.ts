@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { JsonPipe } from '@angular/common';
 import { McpToolResult } from '@niklascoding/ngx-mcp';
@@ -305,6 +305,15 @@ export class ResponseViewerComponent {
   readonly copied = signal(false);
   readonly showRaw = signal(false);
   readonly showDiff = signal(false);
+
+  constructor() {
+    // Reset view state when tool changes
+    effect(() => {
+      this.inspector.selectedTool();
+      this.showDiff.set(false);
+      this.showRaw.set(false);
+    }, { allowSignalWrites: true });
+  }
 
   readonly hasError = computed(() => !!this.error());
 

@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, computed, inject, signal, effect } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { InspectorService } from '../inspector.service';
 
@@ -231,7 +231,7 @@ const SERVER_PRESETS: { group: string; servers: ServerPreset[] }[] = [
     .conn-error { color: var(--error); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
   `],
 })
-export class ConnectBarComponent {
+export class ConnectBarComponent implements OnDestroy {
   private inspector = inject(InspectorService);
 
   readonly url = signal(this.inspector.serverUrl());
@@ -247,6 +247,7 @@ export class ConnectBarComponent {
   readonly presets = SERVER_PRESETS;
   readonly pingMs = this.inspector.pingMs;
   readonly isPinging = this.inspector.isPinging;
+  private readonly clickHandler = () => this.showDropdown.set(false);
 
   readonly pingClass = computed(() => {
     const ms = this.pingMs();
@@ -266,7 +267,16 @@ export class ConnectBarComponent {
     if (this.inspector.shouldAutoConnect) {
       setTimeout(() => this.onConnect(), 100);
     }
-    document.addEventListener('click', () => this.showDropdown.set(false));
+    document.addEventListener('click', this.clickHandler);
+    // Keep URL input in sync with inspector (e.g. after connectDemo())
+    effect(() => {
+      const url = this.inspector.serverUrl();
+      if (url !== this.url()) this.url.set(url);
+    }, { allowSignalWrites: true });
+  }
+
+  ngOnDestroy(): void {
+    document.removeEventListener('click', this.clickHandler);
   }
 
   pickUrl(url: string): void {

@@ -86,6 +86,6 @@ export class HistoryBarComponent {
   }
 
   clear(): void {
-    this.inspector.history.set([]);
+    this.inspector.clearHistory();
   }
 }

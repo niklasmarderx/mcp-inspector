@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, ViewChild, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { InspectorService, SavedCollection } from '../inspector.service';
 
@@ -89,6 +89,7 @@ import { InspectorService, SavedCollection } from '../inspector.service';
   `],
 })
 export class CollectionsComponent {
+  @ViewChild('fileInput') private fileInputRef!: ElementRef<HTMLInputElement>;
   private inspector = inject(InspectorService);
   readonly collections = this.inspector.collections;
   readonly importMsg = signal('');
@@ -114,8 +115,7 @@ export class CollectionsComponent {
   }
 
   triggerImport(): void {
-    const input = document.querySelector('app-collections input[type="file"]') as HTMLInputElement;
-    input?.click();
+    this.fileInputRef.nativeElement.click();
   }
 
   handleImport(event: Event): void {

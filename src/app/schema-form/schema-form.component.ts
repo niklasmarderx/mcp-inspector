@@ -21,7 +21,7 @@ function parseFields(schema: any): SchemaField[] {
     const multiline = desc.toLowerCase().includes('multiline') ||
       desc.toLowerCase().includes('content') ||
       desc.toLowerCase().includes('body') ||
-      (raw.type === 'string' && (raw.format === 'textarea' || (desc.length > 60)));
+      (raw.type === 'string' && raw.format === 'textarea');
     return {
       key,
       type: raw.type ?? 'string',
@@ -40,7 +40,7 @@ function defaultValue(field: SchemaField): unknown {
   if (field.default !== undefined) return field.default;
   if (field.enum) return field.enum[0];
   if (field.type === 'boolean') return false;
-  if (field.type === 'number' || field.type === 'integer') return '';
+  if (field.type === 'number' || field.type === 'integer') return 0;
   if (field.type === 'array') return '';
   return '';
 }

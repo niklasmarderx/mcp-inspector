@@ -129,7 +129,7 @@ function buildGroups(tools: McpTool[]): ToolGroup[] {
         } @else {
           <!-- Flat view -->
           <ul class="item-list">
-            @for (tool of filteredTools(); track tool.name) {
+            @for (tool of mainTools(); track tool.name) {
               <li
                 class="item"
                 [class.active]="selectedTool()?.name === tool.name"
@@ -150,7 +150,7 @@ function buildGroups(tools: McpTool[]): ToolGroup[] {
             }
           </ul>
         }
-      } @else {
+      } @else if (!favTools().length || searchQuery()) {
         <p class="empty">{{ isConnected() ? (searchQuery() ? 'No match' : 'No tools') : 'Not connected' }}</p>
       }
 
@@ -257,14 +257,22 @@ export class SidebarComponent {
     return this.tools().filter((t) => favs.includes(t.name));
   });
 
+  // Non-favorite tools for the main list (when not searching, favs are shown separately at top)
+  readonly mainTools = computed(() => {
+    const q = this.searchQuery().toLowerCase().trim();
+    if (q) return this.filteredTools(); // when searching, show all matches
+    const favs = this.inspector.favorites();
+    return this.tools().filter((t) => !favs.includes(t.name));
+  });
+
   readonly toolGroups = computed(() => {
-    const groups = buildGroups(this.tools());
+    const groups = buildGroups(this.mainTools());
     const collapsed = this.collapsedGroups();
     return groups.map((g) => ({ ...g, collapsed: collapsed.has(g.prefix) }));
   });
 
   readonly showGroups = computed(() => {
-    const groups = buildGroups(this.tools());
+    const groups = buildGroups(this.mainTools());
     return groups.some((g) => g.label !== '');
   });
 

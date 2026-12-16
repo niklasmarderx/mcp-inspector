@@ -539,6 +539,10 @@ export class InspectorService {
     try { localStorage.setItem(COLL_KEY, JSON.stringify(collections)); } catch {}
   }
 
+  clearHistory(): void {
+    this.history.set([]);
+  }
+
   toggleFavorite(name: string): void {
     const list = this.favorites().includes(name)
       ? this.favorites().filter((n) => n !== name)
@@ -557,13 +561,17 @@ export class InspectorService {
 
     const runNext = (i: number): void => {
       if (i >= n) {
-        const avg = Math.round(durations.reduce((a, b) => a + b, 0) / durations.length);
-        this.batchResult.set({
-          total: n, success, errors, durations,
-          avgMs: avg,
-          minMs: Math.min(...durations),
-          maxMs: Math.max(...durations),
-        });
+        if (durations.length === 0) {
+          this.batchResult.set(null);
+        } else {
+          const avg = Math.round(durations.reduce((a, b) => a + b, 0) / durations.length);
+          this.batchResult.set({
+            total: n, success, errors, durations,
+            avgMs: avg,
+            minMs: Math.min(...durations),
+            maxMs: Math.max(...durations),
+          });
+        }
         this.isBatchRunning.set(false);
         return;
       }
