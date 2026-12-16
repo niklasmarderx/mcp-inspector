@@ -14,11 +14,17 @@ import { SchemaFormComponent } from '../schema-form/schema-form.component';
     <section class="detail">
       @if (!isConnected()) {
         <div class="empty-state">
-          <div class="empty-icon">⬡</div>
-          <p class="empty-title">No server connected</p>
-          <p class="empty-hint">Enter a URL above and click Connect — or</p>
-          <button class="demo-cta" (click)="tryDemo()">Try Demo ↗</button>
-          <p class="empty-hint" style="margin-top:4px;font-size:11px;">6 built-in tools, no server needed</p>
+          <div class="empty-graphic">
+            <div class="empty-hexagon">⬡</div>
+            <div class="empty-dots">
+              <span></span><span></span><span></span>
+            </div>
+          </div>
+          <p class="empty-title">Inspect any MCP server</p>
+          <p class="empty-hint">Enter a URL above and click Connect</p>
+          <div class="empty-divider">or start with the built-in demo</div>
+          <button class="demo-cta pulse" (click)="tryDemo()">Try Demo ↗</button>
+          <p class="empty-subhint">6 tools · no server needed · works instantly</p>
         </div>
       } @else if (!tool()) {
         <div class="empty-state">
@@ -47,22 +53,25 @@ import { SchemaFormComponent } from '../schema-form/schema-form.component';
           <!-- Input mode toggle -->
           @if (hasProperties()) {
             <div class="input-toggle">
-              <button class="toggle-btn" [class.active]="useForm()" (click)="useForm.set(true)">Form</button>
-              <button class="toggle-btn" [class.active]="!useForm()" (click)="useForm.set(false)">JSON</button>
+              <button class="toggle-btn" [class.active]="useForm()" (click)="switchToForm()">Form</button>
+              <button class="toggle-btn" [class.active]="!useForm()" (click)="switchToJson()">JSON</button>
             </div>
           }
 
           <div class="call-section">
-            @if (useForm() && hasProperties()) {
+            @if (hasProperties()) {
               <app-schema-form
+                #form
+                [hidden]="!useForm()"
                 [schema]="tool()!.inputSchema"
+                [initialArgs]="selectedArgs()"
                 (argsChange)="formArgs.set($event)"
               />
-            } @else {
-              <app-json-editor #editor (runRequested)="run()" />
-              @if (!hasProperties()) {
-                <div class="no-args-hint">This tool takes no arguments</div>
-              }
+            }
+            <app-json-editor #editor [hidden]="useForm() && hasProperties()"
+              [initialArgs]="selectedArgs()" (runRequested)="run()" />
+            @if (!hasProperties()) {
+              <div class="no-args-hint">This tool takes no arguments</div>
             }
 
             <!-- Run row -->
@@ -70,7 +79,7 @@ import { SchemaFormComponent } from '../schema-form/schema-form.component';
               <button
                 class="btn-primary run-btn"
                 (click)="run()"
-                [disabled]="(!useForm() && !canRunJson()) || isLoading()"
+                [disabled]="((!useForm() || !hasProperties()) && !canRunJson()) || isLoading() || isBatchRunning()"
               >
                 @if (isLoading()) { Running… } @else { ▶ Run Tool }
               </button>
@@ -122,7 +131,7 @@ import { SchemaFormComponent } from '../schema-form/schema-form.component';
                   <button
                     class="btn-primary batch-run-btn"
                     (click)="runBatch()"
-                    [disabled]="isBatchRunning()"
+                    [disabled]="isBatchRunning() || isLoading()"
                   >
                     @if (isBatchRunning()) { Running {{ batchProgress() }}/{{ batchTotal() }}… } @else { ▶ Run Batch }
                   </button>
@@ -192,17 +201,45 @@ import { SchemaFormComponent } from '../schema-form/schema-form.component';
     .detail { overflow-y: auto; padding: 20px; display: flex; flex-direction: column; }
     .empty-state {
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      height: 100%; gap: 8px; color: var(--text-muted);
+      height: 100%; gap: 8px; color: var(--text-muted); padding: 24px;
     }
-    .empty-icon { font-size: 32px; color: var(--border); margin-bottom: 4px; }
-    .empty-title { font-size: 15px; color: var(--text-muted); font-weight: 500; }
-    .empty-hint { font-size: 13px; }
+    .empty-graphic { position: relative; margin-bottom: 8px; }
+    .empty-hexagon { font-size: 48px; color: var(--border); line-height: 1; }
+    .empty-dots { display: flex; gap: 6px; justify-content: center; margin-top: 6px; }
+    .empty-dots span {
+      width: 5px; height: 5px; border-radius: 50%; background: var(--border);
+      animation: dot-pulse 1.4s ease-in-out infinite;
+    }
+    .empty-dots span:nth-child(2) { animation-delay: 0.2s; }
+    .empty-dots span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes dot-pulse {
+      0%, 80%, 100% { opacity: 0.3; transform: scale(0.8); }
+      40% { opacity: 1; transform: scale(1); }
+    }
+    .empty-title { font-size: 16px; color: var(--text); font-weight: 600; margin: 0; }
+    .empty-hint { font-size: 13px; color: var(--text-muted); margin: 0; }
+    .empty-divider {
+      font-size: 11px; color: var(--text-muted); opacity: 0.6; margin: 4px 0;
+      position: relative; padding: 0 12px;
+    }
+    .empty-divider::before, .empty-divider::after {
+      content: ''; position: absolute; top: 50%; width: 20px; height: 1px; background: var(--border);
+    }
+    .empty-divider::before { right: 100%; margin-right: 4px; }
+    .empty-divider::after { left: 100%; margin-left: 4px; }
+    .empty-subhint { font-size: 11px; color: var(--text-muted); opacity: 0.6; margin: 0; }
     .demo-cta {
-      margin-top: 4px; padding: 8px 20px; font-size: 13px; font-weight: 500; cursor: pointer;
+      margin-top: 2px; padding: 10px 28px; font-size: 14px; font-weight: 600; cursor: pointer;
       background: rgba(124,106,247,0.15); border: 1px solid rgba(124,106,247,0.4);
-      color: var(--accent); border-radius: var(--radius); transition: background 0.15s;
+      color: var(--accent); border-radius: var(--radius); transition: background 0.15s, box-shadow 0.15s;
+      position: relative;
     }
-    .demo-cta:hover { background: rgba(124,106,247,0.25); }
+    .demo-cta:hover { background: rgba(124,106,247,0.28); box-shadow: 0 0 16px rgba(124,106,247,0.2); }
+    .demo-cta.pulse { animation: cta-pulse 2.5s ease-in-out infinite; }
+    @keyframes cta-pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(124,106,247,0); }
+      50% { box-shadow: 0 0 0 6px rgba(124,106,247,0.15); }
+    }
     .tool-pane { display: flex; flex-direction: column; gap: 16px; }
     .tool-header { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
     .tool-name { font-size: 16px; font-weight: 600; color: var(--text); }
@@ -278,9 +315,11 @@ import { SchemaFormComponent } from '../schema-form/schema-form.component';
 })
 export class ToolDetailComponent {
   @ViewChild('editor') editorRef?: JsonEditorComponent;
+  @ViewChild('form') formRef?: SchemaFormComponent;
 
   private inspector = inject(InspectorService);
   readonly tool = this.inspector.selectedTool;
+  readonly selectedArgs = this.inspector.selectedArgs;
   readonly isConnected = this.inspector.isConnected;
   readonly isLoading = this.inspector.isLoading;
   readonly isBatchRunning = this.inspector.isBatchRunning;
@@ -320,7 +359,23 @@ export class ToolDetailComponent {
     Object.keys(this.tool()?.inputSchema.properties ?? {}).length > 0,
   );
 
-  constructor() {}
+  switchToJson(): void {
+    if (!this.useForm()) return;
+    this.editorRef?.setValue(JSON.stringify(this.formArgs(), null, 2));
+    this.useForm.set(false);
+  }
+
+  switchToForm(): void {
+    if (this.useForm()) return;
+    try {
+      const args: unknown = JSON.parse(this.editorRef?.value() ?? '{}');
+      if (!args || typeof args !== 'object' || Array.isArray(args)) return;
+      this.formRef?.setArgs(args as Record<string, unknown>);
+      this.useForm.set(true);
+    } catch {
+      // Keep invalid JSON visible so it can be corrected.
+    }
+  }
 
   isRequired(key: string): boolean {
     return this.requiredProps().includes(key);

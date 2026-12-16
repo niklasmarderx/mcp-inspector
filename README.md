@@ -4,6 +4,7 @@
 
 [![Angular](https://img.shields.io/badge/Angular-17-red?logo=angular)](https://angular.io)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![GitHub Stars](https://img.shields.io/github/stars/niklasmarderx/mcp-inspector?style=social)](https://github.com/niklasmarderx/mcp-inspector)
 [![GitHub Pages](https://img.shields.io/badge/Deploy-GitHub%20Pages-222?logo=github)](https://niklasmarderx.github.io/mcp-inspector/)
 [![ngx-mcp](https://img.shields.io/npm/v/@niklascoding/ngx-mcp?label=ngx-mcp&color=7c6af7)](https://www.npmjs.com/package/@niklascoding/ngx-mcp)
 
@@ -11,16 +12,6 @@
 
 ---
 
-<!-- GIF 1: Demo flow — connect → browse tools → run → see response (8-12 seconds) -->
-<!-- Replace this placeholder once you record the GIF with LICEcap, Kap, or Peek -->
-<!--
-  What to show:
-  1. Click "Try Demo" on the empty state
-  2. Sidebar fills with 6 tools
-  3. Click "get_weather", type a city in the form
-  4. Click "▶ Run Tool" — response appears with latency badge
-  5. Click another tool, run it
--->
 ![Demo: connect to a server and run your first tool](https://raw.githubusercontent.com/niklasmarderx/mcp-inspector/main/src/assets/demo-connect-and-run.gif)
 
 ---
@@ -31,6 +22,8 @@ There are **34,000+ MCP servers** on [glama.ai](https://glama.ai/mcp/servers) al
 
 It runs entirely in your browser — no backend, no install, no config. Bookmark it and you're done.
 
+> **New to MCP?** The [Model Context Protocol](https://modelcontextprotocol.io) is an open standard that lets AI assistants (Claude, Cursor, Continue, …) call tools on external servers — think "plugins for LLMs."
+
 ---
 
 ## Features
@@ -40,7 +33,7 @@ It runs entirely in your browser — no backend, no install, no config. Bookmark
 - **One-click connect** to any MCP server via streamable-HTTP or SSE transport
 - **Auto-discovery** — tools, resources and prompts are loaded on connect
 - **Server presets** — common local dev servers (`:3001`, `:8080/mcp`) and curated public demos, one click away
-- **Shareable URLs** — `?url=...&tool=...` deep links let you share exact tool setups
+- **Shareable URLs** — `?url=...&tool=...&args=...` deep links let you share exact test cases including pre-filled arguments
 - **Ping indicator** — live latency dot in the toolbar (green < 100ms, yellow < 300ms, red ≥ 300ms)
 
 ### Browse & Search
@@ -55,27 +48,17 @@ It runs entirely in your browser — no backend, no install, no config. Bookmark
 - **Smart form** — required/optional fields rendered from the JSON Schema automatically (text, number, boolean, enum select, textarea)
 - **JSON editor** with format button and live validation
 - **Form/JSON toggle** — switch between form and raw JSON mid-call
-- **Environment variables** — define `{{MY_VAR}}` once, use it in every call
+- **Environment variables** — define `{{MY_VAR}}` once and use it in the JSON editor
 - **Copy as cURL** — one-click reproduction of any call outside the inspector
 - **Save to collections** — bookmark calls by name and replay them from the sidebar
 
-<!-- GIF 2: Wire log + response diff — raw JSON-RPC messages and a visual line diff (8-12 seconds) -->
-<!-- Replace this placeholder once you record the GIF with LICEcap, Kap, or Peek -->
-<!--
-  What to show (different scene from GIF 1 above):
-  1. With a tool already selected, click "▶ Run Tool"
-  2. Click the "Wire" tab — show the raw JSON-RPC request and response
-  3. Run the tool again with different args
-  4. Click "Diff" — colored + and - lines showing what changed between the two responses
-  5. Optionally show the response size badge and latency
--->
 ![Advanced: wire log inspector and response diff](https://raw.githubusercontent.com/niklasmarderx/mcp-inspector/main/src/assets/demo-wire-and-diff.gif)
 
 ### Inspect Responses
 
 - **Pretty JSON** with syntax highlighting and copy button
 - **Response diff** — colored line-by-line diff between current and previous response
-- **Wire log** — raw JSON-RPC request / response viewer for protocol-level debugging
+- **Wire log** — actual JSON-RPC tool request and response messages for protocol-level debugging; demo messages are simulated
 - **Markdown rendering** — responses that look like Markdown are rendered automatically
 - **Download** — save any response as a `.json` file
 - **Latency + timestamp** badge on every response
@@ -89,7 +72,7 @@ It runs entirely in your browser — no backend, no install, no config. Bookmark
 - **Command palette** (`Cmd+K`) — fuzzy-search all tools, select with keyboard
 - **Call history** — last 20 calls with one-click replay
 - **Dark/light theme** — persisted to localStorage
-- **PWA installable** — add to home screen on desktop or mobile, works offline for the UI
+- **PWA installable** — add to home screen on desktop or mobile; the UI is available offline after its first online visit and cache initialization
 
 ---
 
@@ -108,6 +91,10 @@ Or try the **Demo Mode** (no server needed) — click "Try Demo ↗" on the land
 3. Click **Connect** — tools appear in the sidebar
 
 Supported transports match the [MCP specification](https://spec.modelcontextprotocol.io/specification/basic/transports/).
+
+The server must allow the Inspector's origin through CORS. For streamable HTTP, its CORS configuration must also allow the methods and headers used by MCP and expose the `Mcp-Session-Id` response header when sessions are used. The browser's network console can help diagnose connection errors. Local `stdio` servers require an HTTP bridge.
+
+The connection form does not currently configure authentication headers or OAuth. Use an endpoint that is accessible from the browser and supports your authentication setup. Environment variables and saved calls are stored in browser local storage. URLs containing arguments can be saved in browser history and should not contain secrets.
 
 ---
 
@@ -154,8 +141,8 @@ npm run deploy
 ## Tech stack
 
 - **[Angular 17](https://angular.io)** — standalone components, Signals, `@for` / `@if` control flow
-- **[@niklascoding/ngx-mcp](https://www.npmjs.com/package/@niklascoding/ngx-mcp)** — MCP client library for Angular (this is its showcase project)
-- **[@modelcontextprotocol/sdk](https://github.com/modelcontextprotocol/typescript-sdk)** — official MCP TypeScript SDK
+- **[@niklascoding/ngx-mcp](https://www.npmjs.com/package/@niklascoding/ngx-mcp)** — shared MCP types for Angular
+- **[@modelcontextprotocol/sdk](https://github.com/modelcontextprotocol/typescript-sdk)** — MCP client and transports, with captured JSON-RPC messages
 - Zero third-party UI frameworks — custom CSS with CSS variables
 
 ---
@@ -192,4 +179,4 @@ MIT © [Niklas Marderx](https://github.com/niklasmarderx)
 
 ---
 
-*Built as a showcase for [@niklascoding/ngx-mcp](https://www.npmjs.com/package/@niklascoding/ngx-mcp) — an Angular library for building MCP clients.*
+*Uses shared types from [@niklascoding/ngx-mcp](https://www.npmjs.com/package/@niklascoding/ngx-mcp), an Angular library for building MCP clients.*

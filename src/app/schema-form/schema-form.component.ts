@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, effect, input, output, signal } from '@angular/core';
+import { Component, computed, effect, input, output, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 export interface SchemaField {
@@ -136,18 +136,27 @@ function defaultValue(field: SchemaField): unknown {
 })
 export class SchemaFormComponent {
   readonly schema = input.required<any>();
+  readonly initialArgs = input<Record<string, unknown> | null>(null);
   readonly argsChange = output<Record<string, unknown>>();
 
   readonly fields = computed(() => parseFields(this.schema()));
   private vals = signal<Record<string, unknown>>({});
+  private explicitEmpty = new Set<string>();
 
   constructor() {
     effect(() => {
       const fields = this.fields();
-      const defaults: Record<string, unknown> = {};
-      for (const f of fields) defaults[f.key] = defaultValue(f);
+      const initialArgs = this.initialArgs();
+      const defaults: Record<string, unknown> = initialArgs ? { ...initialArgs } : {};
+      this.explicitEmpty = new Set(Object.keys(defaults).filter((key) => defaults[key] === '' || defaults[key] === null));
+      for (const f of fields) {
+        if (!initialArgs) defaults[f.key] = defaultValue(f);
+        else if ((f.type === 'array' || f.type === 'object') && defaults[f.key] != null) {
+          defaults[f.key] = JSON.stringify(defaults[f.key]);
+        }
+      }
       this.vals.set(defaults);
-      this.argsChange.emit(defaults);
+      this.argsChange.emit(untracked(() => this.getArgs()));
     }, { allowSignalWrites: true });
   }
 
@@ -156,20 +165,39 @@ export class SchemaFormComponent {
   }
 
   set(key: string, value: unknown): void {
+    this.explicitEmpty.delete(key);
     this.vals.update((v) => ({ ...v, [key]: value }));
+    this.argsChange.emit(this.getArgs());
+  }
+
+  setArgs(args: Record<string, unknown>): void {
+    const values = { ...args };
+    this.explicitEmpty = new Set(Object.keys(values).filter((key) => values[key] === '' || values[key] === null));
+    for (const field of this.fields()) {
+      if ((field.type === 'array' || field.type === 'object') && values[field.key] != null) {
+        values[field.key] = JSON.stringify(values[field.key]);
+      }
+    }
+    this.vals.set(values);
     this.argsChange.emit(this.getArgs());
   }
 
   getArgs(): Record<string, unknown> {
     const fields = this.fields();
     const vals = this.vals();
-    const result: Record<string, unknown> = {};
+    const result: Record<string, unknown> = { ...vals };
     for (const f of fields) {
       const v = vals[f.key];
-      if (v === '' || v === null || v === undefined) continue;
+      if (v === '' || v === null || v === undefined) {
+        if (!this.explicitEmpty.has(f.key)) delete result[f.key];
+        continue;
+      }
       if (f.type === 'array') {
         try { result[f.key] = JSON.parse(String(v)); }
         catch { result[f.key] = String(v).split(',').map((s) => s.trim()).filter(Boolean); }
+      } else if (f.type === 'object') {
+        try { result[f.key] = JSON.parse(String(v)); }
+        catch { result[f.key] = v; }
       } else {
         result[f.key] = v;
       }

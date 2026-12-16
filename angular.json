@@ -23,7 +23,7 @@
             "tsConfig": "tsconfig.app.json",
             "assets": [
               "src/favicon.ico",
-              "src/assets",
+              { "glob": "**/*", "input": "src/assets", "output": "assets", "ignore": ["**/._*"] },
               "src/manifest.webmanifest"
             ],
             "styles": [
@@ -33,6 +33,7 @@
           },
           "configurations": {
             "production": {
+              "serviceWorker": "ngsw-config.json",
               "allowedCommonJsDependencies": ["ajv", "ajv-formats", "content-type"],
             "budgets": [
                 {

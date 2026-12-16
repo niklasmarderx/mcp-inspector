@@ -179,7 +179,7 @@ function computeDiff(oldLines: string[], newLines: string[]): DiffLine[] {
       @if (wire()) {
         <details class="wire-details">
           <summary class="wire-summary">
-            <span class="wire-label">JSON-RPC Wire Log</span>
+            <span class="wire-label">{{ isDemoMode() ? 'Demo JSON-RPC Log' : 'JSON-RPC Wire Log' }}</span>
             <span class="wire-hint">request / response</span>
           </summary>
           <div class="wire-panels">
@@ -302,6 +302,7 @@ export class ResponseViewerComponent {
   readonly timestamp = this.inspector.lastTimestamp;
   readonly isLoading = this.inspector.isLoading;
   readonly wire = this.inspector.lastWire;
+  readonly isDemoMode = this.inspector.isDemoMode;
   readonly copied = signal(false);
   readonly showRaw = signal(false);
   readonly showDiff = signal(false);

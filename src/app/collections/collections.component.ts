@@ -96,7 +96,9 @@ export class CollectionsComponent {
   readonly importErr = signal(false);
 
   load(c: SavedCollection): void {
-    this.inspector.loadCollection(c);
+    const error = this.inspector.loadCollection(c);
+    this.importMsg.set(error ?? '');
+    this.importErr.set(!!error);
   }
 
   remove(id: string): void {

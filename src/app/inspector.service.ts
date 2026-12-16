@@ -1,21 +1,12 @@
-import { Injectable, Signal, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import {
-  McpClientService,
   McpTool,
   McpResource,
   McpPrompt,
   McpToolResult,
   McpServerInfo,
 } from '@niklascoding/ngx-mcp';
-import { Observable } from 'rxjs';
-
-// ngx-mcp added these APIs after the last published type declarations —
-// extend the service type locally until the package updates its .d.ts
-type McpClientServiceExtended = McpClientService & {
-  connectionState: Signal<'disconnected' | 'connecting' | 'connected' | 'error'>;
-  connectionError: Signal<string | null>;
-  connectTo(url: string, transport?: 'streamable-http' | 'http-sse'): Observable<void>;
-};
+import { InspectorClientService, WireLog } from './inspector-client.service';
 
 export interface CallHistoryEntry {
   id: number;
@@ -25,12 +16,7 @@ export interface CallHistoryEntry {
   error: string | null;
   durationMs: number;
   timestamp: Date;
-  wire: WireLog;
-}
-
-export interface WireLog {
-  request: unknown;
-  response: unknown;
+  wire: WireLog | null;
 }
 
 export interface EnvVar {
@@ -352,12 +338,17 @@ function runDemoTool(name: string, args: Record<string, unknown>): McpToolResult
 
 @Injectable({ providedIn: 'root' })
 export class InspectorService {
-  private mcp = inject(McpClientService) as McpClientServiceExtended;
+  private mcp = inject(InspectorClientService);
   private historyCounter = 0;
+  private initialSelectionApplied = false;
 
   private readonly _params = new URLSearchParams(window.location.search);
   readonly initialUrl = this._params.get('url') ?? '';
   readonly initialTool = this._params.get('tool') ?? '';
+  readonly initialArgs: Record<string, unknown> = (() => {
+    try { return JSON.parse(this._params.get('args') ?? 'null') ?? {}; }
+    catch { return {}; }
+  })();
   readonly shouldAutoConnect = !!this.initialUrl;
 
   readonly connectionState = this.mcp.connectionState;
@@ -374,6 +365,7 @@ export class InspectorService {
   readonly resources = signal<McpResource[]>([]);
   readonly prompts = signal<McpPrompt[]>([]);
   readonly selectedTool = signal<McpTool | null>(null);
+  readonly selectedArgs = signal<Record<string, unknown> | null>(null);
 
   readonly isLoading = signal(false);
   readonly lastResponse = signal<McpToolResult | null>(null);
@@ -396,10 +388,12 @@ export class InspectorService {
   readonly batchResult = signal<BatchResult | null>(null);
 
   connectDemo(): void {
+    this.mcp.disconnect();
     this.tools.set(DEMO_TOOLS);
     this.resources.set([]);
     this.prompts.set([]);
     this.selectedTool.set(null);
+    this.selectedArgs.set(null);
     this.lastResponse.set(null);
     this.lastError.set(null);
     this.lastWire.set(null);
@@ -417,6 +411,7 @@ export class InspectorService {
     this.resources.set([]);
     this.prompts.set([]);
     this.selectedTool.set(null);
+    this.selectedArgs.set(null);
     this.lastResponse.set(null);
     this.lastError.set(null);
     this.lastWire.set(null);
@@ -429,7 +424,13 @@ export class InspectorService {
         this.updateUrlParams(url, '');
         this.loadAll();
       },
-      error: (e: Error) => this.lastError.set(e?.message ?? 'Connection failed'),
+      error: (e: Error) => {
+        const msg = e?.message ?? 'Connection failed';
+        const hint = msg.toLowerCase().includes('cors') || msg.toLowerCase().includes('failed to fetch') || msg.toLowerCase().includes('network')
+          ? `${msg} — Tip: add Access-Control-Allow-Origin: * to your server headers (Express: app.use(cors()))`
+          : msg;
+        this.lastError.set(hint);
+      },
     });
   }
 
@@ -443,6 +444,7 @@ export class InspectorService {
     this.resources.set([]);
     this.prompts.set([]);
     this.selectedTool.set(null);
+    this.selectedArgs.set(null);
     this.serverInfo.set(null);
     this.pingMs.set(null);
     this.updateUrlParams('', '');
@@ -474,6 +476,7 @@ export class InspectorService {
 
   selectTool(tool: McpTool): void {
     this.selectedTool.set(tool);
+    this.selectedArgs.set(null);
     this.lastResponse.set(null);
     this.lastError.set(null);
     this.lastDuration.set(null);
@@ -482,6 +485,8 @@ export class InspectorService {
   }
 
   runTool(name: string, args: Record<string, unknown>): void {
+    if (this.isLoading() || this.isBatchRunning()) return;
+    if (!this.isDemoMode()) this.updateUrlParams(this.serverUrl(), name, args);
     if (this.isDemoMode()) {
       this.runDemoTool(name, args);
       return;
@@ -494,17 +499,11 @@ export class InspectorService {
     this.lastResponse.set(null);
     this.lastWire.set(null);
 
-    const wireRequest = {
-      jsonrpc: '2.0', id: this.historyCounter + 1,
-      method: 'tools/call',
-      params: { name, arguments: args },
-    };
-
+    this.mcp.wire.set(null);
     this.mcp.callTool(name, args).subscribe({
       next: (result) => {
         const duration = Date.now() - start;
-        const wireResponse = { jsonrpc: '2.0', id: wireRequest.id, result };
-        const wire: WireLog = { request: wireRequest, response: wireResponse };
+        const wire = this.mcp.wire();
         this.lastResponse.set(result);
         this.lastDuration.set(duration);
         this.lastTimestamp.set(new Date());
@@ -513,8 +512,7 @@ export class InspectorService {
       },
       error: (e: Error) => {
         const duration = Date.now() - start;
-        const wireResponse = { jsonrpc: '2.0', id: wireRequest.id, error: { code: -32000, message: e.message } };
-        const wire: WireLog = { request: wireRequest, response: wireResponse };
+        const wire = this.mcp.wire();
         this.lastError.set(e.message);
         this.lastDuration.set(duration);
         this.lastTimestamp.set(new Date());
@@ -576,6 +574,11 @@ export class InspectorService {
   getShareUrl(toolName?: string): string {
     const params = new URLSearchParams({ url: this.serverUrl() });
     if (toolName) params.set('tool', toolName);
+    const current = new URLSearchParams(location.search);
+    if (current.get('url') === this.serverUrl() && current.get('tool') === toolName) {
+      const args = current.get('args');
+      if (args) params.set('args', args);
+    }
     return location.origin + location.pathname + '?' + params.toString();
   }
 
@@ -610,9 +613,17 @@ export class InspectorService {
     try { localStorage.setItem(COLL_KEY, JSON.stringify(updated)); } catch {}
   }
 
-  loadCollection(entry: SavedCollection): void {
+  loadCollection(entry: SavedCollection): string | null {
+    if (entry.serverUrl !== this.serverUrl()) {
+      return `Connect to ${entry.serverUrl} to load this saved call`;
+    }
     const tool = this.tools().find((t) => t.name === entry.toolName);
-    if (tool) this.selectTool(tool);
+    if (!tool) {
+      return `Tool ${entry.toolName} is not available on this server`;
+    }
+    this.selectTool(tool);
+    this.selectedArgs.set({ ...entry.args });
+    return null;
   }
 
   importCollections(collections: SavedCollection[]): void {
@@ -633,6 +644,7 @@ export class InspectorService {
   }
 
   runToolBatch(name: string, args: Record<string, unknown>, n: number): void {
+    if (this.isLoading() || this.isBatchRunning()) return;
     this.isBatchRunning.set(true);
     this.batchProgress.set(0);
     this.batchTotal.set(n);
@@ -679,9 +691,13 @@ export class InspectorService {
     this.mcp.listTools().subscribe({
       next: (t) => {
         this.tools.set(t);
-        if (this.initialTool) {
+        if (!this.initialSelectionApplied && this.initialTool && this.serverUrl() === this.initialUrl) {
+          this.initialSelectionApplied = true;
           const match = t.find((tool) => tool.name === this.initialTool);
-          if (match) this.selectTool(match);
+          if (match) {
+            this.selectTool(match);
+            if (Object.keys(this.initialArgs).length) this.selectedArgs.set({ ...this.initialArgs });
+          }
         }
       },
       error: () => {},
@@ -696,17 +712,18 @@ export class InspectorService {
     try { localStorage.setItem(HISTORY_KEY, JSON.stringify(updated)); } catch {}
   }
 
-  private updateUrlParams(url: string, toolName: string): void {
+  private updateUrlParams(url: string, toolName: string, args?: Record<string, unknown>): void {
     const params = new URLSearchParams();
     if (url) params.set('url', url);
     if (toolName) params.set('tool', toolName);
+    if (args && Object.keys(args).length) params.set('args', JSON.stringify(args));
     history.replaceState(null, '', params.toString() ? '?' + params.toString() : location.pathname);
   }
 
   private addHistory(
     toolName: string, args: Record<string, unknown>,
     result: McpToolResult | null, error: string | null,
-    durationMs: number, wire: WireLog,
+    durationMs: number, wire: WireLog | null,
   ): void {
     const entry: CallHistoryEntry = {
       id: ++this.historyCounter, toolName, args, result, error, durationMs,

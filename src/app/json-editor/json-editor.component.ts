@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Output, computed, effect, inject, signal } from '@angular/core';
+import { Component, EventEmitter, Output, computed, effect, inject, input, signal } from '@angular/core';
 import { McpJsonSchema } from '@niklascoding/ngx-mcp';
 import { InspectorService } from '../inspector.service';
 
@@ -85,6 +85,7 @@ export class JsonEditorComponent {
   private inspector = inject(InspectorService);
 
   readonly value = signal('{}');
+  readonly initialArgs = input<Record<string, unknown> | null>(null);
   readonly schema = signal<McpJsonSchema | null>(null);
 
   readonly isValid = computed(() => {
@@ -110,10 +111,11 @@ export class JsonEditorComponent {
   constructor() {
     effect(() => {
       const tool = this.inspector.selectedTool();
+      const initialArgs = this.initialArgs();
       if (tool) {
         const s = tool.inputSchema as McpJsonSchema;
         this.schema.set(s);
-        this.value.set(this.generateSkeleton(s));
+        this.value.set(initialArgs ? JSON.stringify(initialArgs, null, 2) : this.generateSkeleton(s));
       } else {
         this.schema.set(null);
         this.value.set('{}');
