@@ -18,7 +18,7 @@
 
 ## What it does
 
-There are **34,000+ MCP servers** on [glama.ai](https://glama.ai/mcp/servers) alone — and until now, debugging them meant staring at curl output. MCP Inspector gives you a full GUI: connect to any server, browse every tool with its schema, fill in arguments with an auto-generated form or raw JSON, run it and see the formatted response in milliseconds.
+There are **34,000+ MCP servers** on [glama.ai](https://glama.ai/mcp/servers) alone. The official [`@modelcontextprotocol/inspector`](https://github.com/modelcontextprotocol/inspector) is great but runs locally via `npx` with a proxy process; this MCP Inspector runs as a hosted web app with nothing to install. It gives you a full GUI: connect to any server, browse every tool with its schema, fill in arguments with an auto-generated form or raw JSON, run it and see the formatted response in milliseconds.
 
 It runs entirely in your browser — no backend, no install, no config. Bookmark it and you're done.
 
